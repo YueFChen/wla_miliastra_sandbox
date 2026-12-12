@@ -120,7 +120,7 @@ internal sealed class McpBackups(string level)
                 manifestFile.Write(bytes);
                 manifestFile.Flush(true);
             }
-            Directory.Move(temp, Path.Combine(root, prefix + id));
+            RenameSnapshot(temp, Path.Combine(root, prefix + id));
             return Describe(id, manifest, false);
         }
         finally { if (Directory.Exists(temp)) Directory.Delete(temp, true); }
@@ -199,6 +199,23 @@ internal sealed class McpBackups(string level)
         ? [level, level + ".comments.json", level + ".logsettings.pb", Path.Combine(parent, "external_lua_file")]
         : [level];
 
+    // Windows can briefly deny a directory rename while a child is being read.
+    // Retry the atomic backup rename only. Never replay an edit or a restore.
+    private static void RenameSnapshot(string from, string to)
+    {
+        for (int attempt = 0; ; ++attempt)
+        {
+            RequireLocal(from);
+            try { Directory.Move(from, to); return; }
+            catch (Exception ex) when (OperatingSystem.IsWindows() && attempt < 6 &&
+                ex is IOException or UnauthorizedAccessException &&
+                (ex.HResult & 0xffff) is 5 or 32 or 33 && Directory.Exists(from) && !Path.Exists(to))
+            {
+                Thread.Sleep(20 << attempt);
+            }
+        }
+    }
+
     private static void Move(string from, string to)
     {
         RequireLocal(from);
@@ -249,7 +266,7 @@ internal sealed class McpBackups(string level)
     private void Finish()
     {
         string done = Path.Combine(root, prefix + Guid.NewGuid().ToString("N"));
-        Directory.Move(Pending, done);
+        RenameSnapshot(Pending, done);
         try { Directory.Delete(done, true); }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         { Console.Error.WriteLine("已完成恢复，暂存文件清理失败：" + ex.Message); }
@@ -309,7 +326,7 @@ internal sealed class McpBackups(string level)
                 JsonSerializer.Serialize(marker, journal, Json);
                 marker.Flush(true);
             }
-            Directory.Move(stage, Pending);
+            RenameSnapshot(stage, Pending);
             try
             {
                 for (int i = targets.Length - 1; i >= 0; --i)
