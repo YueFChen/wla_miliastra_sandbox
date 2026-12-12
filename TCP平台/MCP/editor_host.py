@@ -240,6 +240,16 @@ class Snapshot:
         graph_targets={}
         for (_,id_), (target,_) in self.graphs.items():
             graph_targets.setdefault(id_,set()).add(target)
+
+        def index_mounts(owner, components):
+            for component in components:
+                if num(component,1)!=3:continue
+                for links in values(component,13):
+                    for slot in values(links,1):
+                        for ref in values(slot,1):
+                            target=self.graphs.get((str(num(ref,501)),str(num(ref,2))))
+                            if target:self.edges.add((owner,target[0],"mount.graph"))
+
         for k,doc in self.documents.items():
             for field in (11,12):
                 for payload in values(doc,field):
@@ -250,14 +260,7 @@ class Snapshot:
                         if field==12:
                             for ref in values(raw,2):
                                 self.edges.add((k,("0","1","1",str(num(ref,1))),"instance.prefab"))
-                        for component in values(raw,7 if field==11 else 6):
-                            if num(component,1)!=3:continue
-                            for links in values(component,13):
-                                for slot in values(links,1):
-                                    for ref in values(slot,1):
-                                        family=str(num(ref,501));gid=str(num(ref,2))
-                                        target=self.graphs.get((family,gid))
-                                        if target:self.edges.add((k,target[0],"mount.graph"))
+                        index_mounts(k,values(raw,7 if field==11 else 6))
                     if field==12:
                         for runtime in values(payload,2):
                             for component in values(runtime,12):
@@ -293,6 +296,8 @@ class Snapshot:
                     if items:self.names[k]=readable(items[0])
             for wrapper in values(doc,14):
                 for row in values(wrapper,1):
+                    # PlayerBP occupations are projected by the MCP snapshot only.
+                    if num(row,2)==4:index_mounts(k,values(row,5))
                     for component in values(row,4):
                         if num(component,1)==1:
                             for base in values(component,11):

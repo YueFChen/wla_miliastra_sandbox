@@ -333,7 +333,7 @@ internal sealed partial class LevelEdits
             ?? throw new InvalidDataException("未知信号节点角色");
         bool client = role.Slot == 7;
         if (client ? graphKey.Family is not (20001 or 20002 or 20007 or 20008 or 20009)
-            : graphKey.Family is not (20000 or 20003 or 20005))
+            : !Snapshot.IsServerGraphFamily(graphKey.Family))
             throw new InvalidDataException("信号节点角色与节点图族不匹配");
         if (!definitions.TryGetValue(role.Slot, out var definition))
             throw new InvalidDataException("旧版信号尚未登记此角色，请先编辑信号");

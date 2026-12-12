@@ -5,6 +5,7 @@ from pathlib import Path
 import tempfile
 
 from editor_host import Failure, checked, digest, encode, num, only, pipe_call, values
+from archive import GRAPH_FORMATS
 import editor_content as content
 import graph_export
 
@@ -16,6 +17,7 @@ GRAPH = {"family": ID, "id": ID}
 BOOL = {"type": "boolean"}
 SIZE = {"type": "number", "exclusiveMinimum": 0}
 FOLDERS = {"folder.tree", "folder.get", "folder.search", "folder.contents", "folder.path"}
+GRAPH_PAGES = {str(fmt.page): str(family) for family, fmt in GRAPH_FORMATS.items()}
 CANVAS_WRITES = {"graph.layout", "graph.undo", "graph.redo", "graph.save", "graph.comment.create",
                  "graph.comment.update", "graph.comment.delete"}
 BRIDGE = CANVAS_WRITES | {"graph.comment.list", "ui.open", "ui.locate", "validation.open",
@@ -161,8 +163,7 @@ def directory_view(view, op, args, paged):
         return result[::-1]
 
     def graph_item(folder, entry):
-        family = {"800":"20000","2100":"20001","2200":"20002","2300":"20003","4300":"20005",
-                  "6600":"20007","6700":"20008","6800":"20009"}.get(entry["page"])
+        family = GRAPH_PAGES.get(entry["page"])
         row = {**entry,"folderId":folder["id"],"category":folder["category"],"type":"resource"}
         if family and (family, entry["id"]) in view.graphs:
             key, _ = view.graphs[family,entry["id"]]

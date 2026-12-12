@@ -15,10 +15,13 @@ import editor_debug as debug
 import workspace_tools
 import signal_tools
 import compound_tools
-from archive import message
+from archive import message, GRAPH_FORMATS
 
 CONTRACT=json.loads((HERE/"编辑器接口契约.json").read_text("utf-8-sig"))
 TOOLS={t["name"]:t for t in CONTRACT["listToolsResult"]["tools"]}
+PAGE_TYPES={fmt.page:fmt.resource_type for fmt in GRAPH_FORMATS.values()}
+PAGE_TYPES.update({7900:(30,0),100:(1,1),200:(1,2),2700:(1,1),2500:(1,1),
+                   3300:(1,1),1700:(1,2),4100:(1,15),4600:(1,15)})
 ID={"type":"string","pattern":"^(0|[1-9][0-9]*)$"}
 STR={"type":"string"}
 INDEX={"type":"integer","minimum":0}
@@ -407,11 +410,9 @@ def dispatch(name,a):
     if name=="editor_resources":
         allowed=None
         if "folderId" in a or "category" in a:
-            page_types={800:(5,0),2100:(1,3),2200:(1,3),2300:(5,0),4300:(5,0),6600:(1,3),6700:(1,3),6800:(1,3),
-                        7900:(30,0),100:(1,1),200:(1,2),2700:(1,1),2500:(1,1),3300:(1,1),1700:(1,2),4100:(1,15),4600:(1,15)}
             allowed={("0",str(kind),str(sub),entry["id"]) for folder in v.folders
                      if folder["category"]==a.get("category",folder["category"]) and folder["id"]==a.get("folderId",folder["id"])
-                     for entry in folder["entries"] for kind,sub in [page_types.get(int(entry["page"]),(1,3))]}
+                     for entry in folder["entries"] for kind,sub in [PAGE_TYPES.get(int(entry["page"]),(1,3))]}
         rows=[]
         for k,d in v.documents.items():
             title=v.names.get(k,"")
@@ -436,7 +437,7 @@ def dispatch(name,a):
         rows=[{"from":keydict(x),"to":keydict(y),"field":f} for x,y,f in sorted(v.edges)
               if x==k and direction in ("outgoing","both") or y==k and direction in ("incoming","both")]
         return view_result(v,dict(**paged(rows,a,v.revision),indexed=["document dependencies","graph definitions","typed entity/graph pins","signal roles",
-                            "prefab/instance mounts","instance prefab","widget tree","compound implementations","struct definitions"]))
+                            "prefab/instance mounts","PlayerBP mounts","instance prefab","widget tree","compound implementations","struct definitions"]))
     if name=="editor_resource_get":
         d=v.documents[k];data={"key":keydict(k),"name":v.names.get(k,""),"record":content.immutable(d)}
         if a.get("format","json")=="json":data["fields"]=wire_fields(d)

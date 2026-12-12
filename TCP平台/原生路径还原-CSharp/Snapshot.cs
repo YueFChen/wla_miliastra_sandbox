@@ -70,6 +70,10 @@ internal static class Proto
 
 internal static class Snapshot
 {
+    // A PlayerBP graph retains its own family (20004) in its header and mount.
+    // Its resource group and ID range are shared with other server graphs.
+    internal static bool IsServerGraphFamily(ulong family) => family is 20000 or 20003 or 20004 or 20005;
+
     internal static bool PublishesConfigPrefab(ulong type) =>
         type is 1 or 9 or 10 or 11 or 12 or 13 or 14 or 15 or 22 or 32;
     private static readonly byte[] BaseCatalog=LoadCatalog();
@@ -119,7 +123,7 @@ internal static class Snapshot
         return gil[20..^4];
     }
 
-    internal static List<(ushort Command, byte[] Body)> Load(string input,byte[] gil)
+    internal static List<(ushort Command, byte[] Body)> Load(string input,byte[] gil,bool includePlayerRoles=false)
     {
         var file = new FileInfo(input);
         var fields = Proto.Fields(ReadRoot(gil)).ToArray();
@@ -203,8 +207,10 @@ internal static class Snapshot
             }
         }
         var assetTypes=Rows(15).ToDictionary(r=>Proto.Number(r,1),r=>Wire.Num(r,2));
+        // MCP reads PlayerBP references from the original role (15.1.5.13).
+        // Keep this extra projection out of WPF's config-prefab stream and deltas.
         foreach(var asset in Rows(15))
-            if(PublishesConfigPrefab(Wire.Num(asset,2)))
+            if(PublishesConfigPrefab(Wire.Num(asset,2)) || (includePlayerRoles && Wire.Num(asset,2)==4))
                 Get(1,3).Add(Proto.Number(asset,1),14,asset);
         foreach(var asset in Rows(16))
             if(assetTypes.GetValueOrDefault(Wire.Num(asset,2)) is 1 or 6 or 9 or 10 or 32)
@@ -218,7 +224,7 @@ internal static class Snapshot
         {
             byte[] key = Proto.Records(Proto.Records(graph,1).Single(),1).Single();
             Group? group = Proto.Number(key,2) switch {
-                20000 or 20003 or 20005 => Get(5),
+                var family when IsServerGraphFamily(family) => Get(5),
                 20001 or 20002 or 20006 or 20007 or 20008 or 20009 => Get(1,3), _ => null };
             group?.Add(Proto.Number(key,5),20,graph);
         }

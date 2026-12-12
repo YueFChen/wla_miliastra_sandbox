@@ -33,7 +33,10 @@ internal sealed partial class LevelEdits
             var key=kind==13?GraphHeader(row):Wire.One(DefinitionHeader(row),1);
             var asset=Wire.One(doc,1);
             ulong family=Proto.Number(key,2);
-            bool server=family is 20000 or 20003 or 20005;
+            // Extraction from a PlayerBP graph creates a 20000 implementation.
+            // A standalone 20004 compound implementation is not an ordinary graph.
+            if(kind==13 && family==20004) throw new InvalidDataException("不支持职业图族的复合实现图");
+            bool server=Snapshot.IsServerGraphFamily(family);
             var expected=kind==14?(23UL,0UL):server?(5UL,0UL):(1UL,3UL);
             if(Wire.Num(asset,1)!=0 || (Wire.Num(asset,2),Wire.Num(asset,3))!=expected ||
                 Proto.Number(asset,4)!=Proto.Number(key,5))
@@ -57,7 +60,7 @@ internal sealed partial class LevelEdits
                 var row=RemapGraphCalls(item.Row,graphKeys);
                 row=Wire.Edit(row,1,g=>Wire.Edit(g,1,k=>SetNumber(k,5,item.Fresh)));
                 Proto.Blob(output,4,row);
-                published.Add(family is 20000 or 20003 or 20005?(5UL,0UL,item.Fresh):(1UL,3UL,item.Fresh));
+                published.Add(Snapshot.IsServerGraphFamily(family)?(5UL,0UL,item.Fresh):(1UL,3UL,item.Fresh));
                 continue;
             }
             var header=DefinitionHeader(item.Row);

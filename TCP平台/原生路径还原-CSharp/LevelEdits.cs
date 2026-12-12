@@ -90,12 +90,12 @@ internal sealed partial class LevelEdits(string path)
             return null;
         }
     }
-    internal (List<(ushort Command,byte[] Body)> Packets, byte[] Revision) Open()
+    internal (List<(ushort Command,byte[] Body)> Packets, byte[] Revision) Open(bool includePlayerRoles=false)
     {
         lock(gate)
         {
             byte[] data=File.ReadAllBytes(file);
-            return (Snapshot.Load(file,data),SHA256.HashData(data));
+            return (Snapshot.Load(file,data,includePlayerRoles),SHA256.HashData(data));
         }
     }
 
@@ -284,8 +284,7 @@ internal sealed partial class LevelEdits(string path)
         ulong category=Proto.Number(request,1), destination=Proto.Number(request,2);
         ulong page=Proto.Number(request,3), id=Proto.Number(request,4);
         var graphs=Proto.Records(root,10).SelectMany(s=>Proto.Records(s,1)).Select(Key);
-        bool matches=graphs.Any(key=>key.Id==id && key.Family is 20000 or 20001 or 20002 or 20003 or 20005 or 20007 or 20008 or 20009
-            && DirectoryFor(key.Family)==(category,page));
+        bool matches=graphs.Any(key=>key.Id==id && GraphDirectory(key.Family)==(category,page));
 
 
         var tree=Proto.Records(Wire.One(root,6),1).Single(c=>Wire.Num(c,1)==category);
@@ -367,12 +366,15 @@ internal sealed partial class LevelEdits(string path)
         byte[] changed=Wire.Edit(old,1,doc=>Wire.Edit(doc,2,_=>null,name));
         return SaveGraphs(root,Wire.Blob(1,Wire.Blob(2,changed)));
     }
-    internal static (ulong Category,ulong Page) DirectoryFor(ulong family) => family switch
+    private static (ulong Category,ulong Page)? GraphDirectory(ulong family) => family switch
     {
         20000 => (4,800), 20001 => (13,2100), 20002 => (14,2200), 20003 => (15,2300),
+        20004 => (16,2400),
         20005 => (20,4300), 20007 => (58,6600), 20008 => (59,6700), 20009 => (60,6800),
-        _ => throw new InvalidDataException("Unsupported graph family")
+        _ => null
     };
+    internal static (ulong Category,ulong Page) DirectoryFor(ulong family) =>
+        GraphDirectory(family) ?? throw new InvalidDataException("Unsupported graph family");
 
     internal static byte[] CreateGraph(byte[] root,byte[][] args,out ulong id)
     {
@@ -380,8 +382,10 @@ internal sealed partial class LevelEdits(string path)
         var rec=Wire.One(args[0],17);
         var key=Key(rec);
         if(key.Id!=0) throw new InvalidDataException("New graph already has an ID");
+        if(key.Family==20004 && InstructionKey.From(GraphHeader(rec)) is not { Domain:10000, Type:21001 })
+            throw new InvalidDataException("职业图只支持普通节点图");
         var directory=DirectoryFor(key.Family);
-        ulong first=key.Family is 20000 or 20003 or 20005 ? 0x40000001UL : 0x40800001UL;
+        ulong first=Snapshot.IsServerGraphFamily(key.Family) ? 0x40000001UL : 0x40800001UL;
         ulong end=first+0x3fffff;
         var graphs=Wire.One(root,10);
         var ids=Proto.Records(graphs,1).Select(g=>Key(g).Id).Where(x=>x>=first && x<end);

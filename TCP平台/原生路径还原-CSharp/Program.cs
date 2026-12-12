@@ -245,7 +245,7 @@ async Task Serve(Socket socket)
                             published.Remove((family,id)); clientView.Remove((family,id));
                         }
                         var packets=level.Open().Packets;
-                        var resourceKey=graph ? (family is 20000 or 20003 or 20005 ? Wire.UInt(2,5) : Wire.Join(Wire.UInt(2,1),Wire.UInt(3,3))) : Wire.UInt(2,30);
+                        var resourceKey=graph ? (Snapshot.IsServerGraphFamily(family) ? Wire.UInt(2,5) : Wire.Join(Wire.UInt(2,1),Wire.UInt(3,3))) : Wire.UInt(2,30);
                         var remaining=packets.Where(p=>p.Command==1017).SelectMany(p=>Proto.Records(p.Body,1))
                             .SingleOrDefault(g=>Wire.One(g,1).AsSpan().SequenceEqual(resourceKey));
                         byte[] group=remaining==null ? Wire.Blob(1,resourceKey) : Wire.Edit(remaining,3,_=>null);

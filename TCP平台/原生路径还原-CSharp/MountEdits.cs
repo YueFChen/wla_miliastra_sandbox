@@ -40,6 +40,7 @@ internal sealed partial class LevelEdits
                         var previous=original[target].FirstOrDefault(x=>family==0 || Wire.Num(x,501)==family);
                         if(previous!=null) return previous;
                         if(family==0) family=graphs[target.Item2].Distinct().Single();
+                        if(family==20004) throw new InvalidDataException("职业图需要 PlayerBP 挂载，不能作为元件或实体挂载");
                         if(!graphs[target.Item2].Contains(family)) throw new InvalidDataException("Unknown graph attachment");
                         return SetNumber(reference,501,family);
                     }));

@@ -1,4 +1,7 @@
 """Read length-delimited protobuf fields without reserializing their contents."""
+from typing import NamedTuple
+
+
 def varint(data, pos):
     result = 0
     for shift in range(0, 70, 7):
@@ -66,11 +69,32 @@ SERVER_GRAPH = number(2, 5)
 CLIENT_GRAPH = number(2, 1) + number(3, 3)
 SCRIPT = number(2, 30)
 SIGNAL = number(2, 300) + number(3, 1)
-GRAPH_GROUP = {
-    20000: SERVER_GRAPH, 20003: SERVER_GRAPH, 20005: SERVER_GRAPH,
-    20001: CLIENT_GRAPH, 20002: CLIENT_GRAPH, 20007: CLIENT_GRAPH,
-    20008: CLIENT_GRAPH, 20009: CLIENT_GRAPH,
+
+
+class GraphFormat(NamedTuple):
+    group: bytes
+    category: int  # GIL folder category, independent of the GIA document category
+    page: int
+    gia: int
+
+    @property
+    def resource_type(self):
+        return only(self.group, 2), next(iter(values(self.group, 3)), 0)
+
+
+# A class graph has family 20004. Do not retag its server node definitions (20000).
+GRAPH_FORMATS = {
+    20000: GraphFormat(SERVER_GRAPH, 4, 800, 9),
+    20001: GraphFormat(CLIENT_GRAPH, 13, 2100, 10),
+    20002: GraphFormat(CLIENT_GRAPH, 14, 2200, 11),
+    20003: GraphFormat(SERVER_GRAPH, 15, 2300, 22),
+    20004: GraphFormat(SERVER_GRAPH, 16, 2400, 23),
+    20005: GraphFormat(SERVER_GRAPH, 20, 4300, 46),
+    20007: GraphFormat(CLIENT_GRAPH, 58, 6600, 51),
+    20008: GraphFormat(CLIENT_GRAPH, 59, 6700, 52),
+    20009: GraphFormat(CLIENT_GRAPH, 60, 6800, 53),
 }
+GRAPH_GROUP = {family: fmt.group for family, fmt in GRAPH_FORMATS.items()}
 # Singleton signal document key observed in both 7.2 full snapshots.
 SIGNAL_DOCUMENT_ID = 0x40000001
 
@@ -86,16 +110,19 @@ def graph_packets(path):
     if len(data) < 24 or int.from_bytes(data[16:20], "big") != len(data)-24:
         raise ValueError("unsupported GIL container")
     sections = {key: value for key, wire, value in fields(data[20:-4])
-                if wire == 2 and key in (6, 10, 50)}
+                if wire == 2 and key in (6, 10, 15, 50)}
     packets = [(1010, message(1, directory) + number(2, 5))
                for directory in values(sections.get(6, b""), 1)]
     graph_section = sections.get(10, b"")
     groups = {}
-    for graph in values(graph_section, 1):
+    for graph in values(graph_section, 1) + values(graph_section, 4):
         identifier = only(only(graph, 1), 1)
         kind = GRAPH_GROUP.get(only(identifier, 2))
         if kind is not None:
             append_resource(groups, kind, only(identifier, 5), 20, graph)
+    for asset in values(sections.get(15, b""), 1):
+        if values(asset, 2) == [4]:
+            append_resource(groups, number(2, 1) + number(3, 3), only(asset, 1), 14, asset)
     for script in values(sections.get(50, b""), 1):
         append_resource(groups, SCRIPT, only(script, 1), 30, script)
     for signal in values(graph_section, 5):

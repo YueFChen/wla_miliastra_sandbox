@@ -143,7 +143,7 @@ internal sealed class McpControl(LevelEdits level,string levelPath,int port,Canc
             if(mutation) receipts.Add(requestId!, (fingerprint,reply));
             return reply;
         }
-        var before=level.Open();
+        var before=level.Open(includePlayerRoles: action=="snapshot");
         if(Hex(before.Revision)!=rev) return Error("REVISION_CONFLICT","读取时发生关卡变更");
         if(action=="snapshot")
             return Ok(new{packets=before.Packets.Select(p=>new{command=p.Command,body=Convert.ToBase64String(p.Body)})},instance,rev);

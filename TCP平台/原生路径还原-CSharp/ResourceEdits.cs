@@ -115,12 +115,16 @@ internal sealed partial class LevelEdits
     internal static byte[] DeleteResource(byte[] root,ulong family,ulong id,(ulong Category,ulong Page) directory)
     {
         bool graph=family!=0;
-        // Refuse deletion of a mounted graph while the prefab still refers to it.
-        if(graph && Proto.Records(root,4).SelectMany(s=>Proto.Records(s,1))
-            .SelectMany(p=>Proto.Records(p,7)).Where(c=>Wire.Num(c,1)==3)
+        // PlayerBP references use the same attachment records as prefab graphs,
+        // but on the role's f5 component rather than a prefab's f7.
+        bool Mounted(int sectionId,int component) => Proto.Records(root,sectionId).SelectMany(s=>Proto.Records(s,1))
+            .SelectMany(p=>Proto.Records(p,component)).Where(c=>Wire.Num(c,1)==3)
             .SelectMany(c=>Proto.Records(c,13)).SelectMany(a=>Proto.Records(a,1))
-            .SelectMany(a=>Proto.Records(a,1)).Any(r=>Wire.Num(r,2)==id && (Wire.Num(r,501)==0 || Wire.Num(r,501)==family)))
+            .SelectMany(a=>Proto.Records(a,1)).Any(r=>Wire.Num(r,2)==id && (Wire.Num(r,501)==0 || Wire.Num(r,501)==family));
+        if(graph && Mounted(4,7))
             throw new InvalidDataException("节点图仍挂载在元件上，请先解除挂载");
+        if(family==20004 && Mounted(15,5))
+            throw new InvalidDataException("节点图仍挂载在职业上，请先解除 PlayerBP 挂载");
         byte[] RemoveLeaf(byte[] folder)
         {
             var children=Wire.Edit(folder,4,RemoveLeaf);

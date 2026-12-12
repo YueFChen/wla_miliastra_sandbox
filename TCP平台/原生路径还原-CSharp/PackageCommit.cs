@@ -4,8 +4,23 @@ internal sealed record PackageChanges(byte[] Revision,List<(ulong Family,ulong I
 
 internal sealed partial class LevelEdits
 {
+    // GIA category 23 is an ordinary PlayerBP graph asset. It is independent
+    // of both the GIL folder category (16) and the role's attachment list.
+    private static void CheckPlayerGraphAsset(byte[] document)
+    {
+        var header=InstructionKey.From(GraphHeader(ImportRow(document,13)));
+        ulong category=Wire.Num(document,5);
+        if(header.Family!=20004 && category!=23) return;
+        var key=Wire.One(document,1);
+        if(category!=23 || header is not { Domain:10000, Family:20004, Type:21001 } ||
+            header.Id==0 || Wire.Num(key,1)!=0 || ImportedAssetKey.From(key)!=new ImportedAssetKey(5,0,header.Id))
+            throw new InvalidDataException("职业节点图 GIA 的类别、资源键或普通图标识不匹配");
+    }
+
     internal PackageChanges ImportPackage(byte[] revision,byte[][] package,Dictionary<ImportedAssetKey,ulong>? mapping=null)
     {
+        foreach(var doc in package.Where(d=>AssetLibrary.PayloadKind(d)==13))
+            CheckPlayerGraphAsset(doc);
         var split=package.ToLookup(d=>LevelEdits.IsLevelAsset(AssetLibrary.PayloadKind(d)));
         var compoundDocs=split[false].Where(LevelEdits.IsCompoundDocument).ToArray();
         var signalDocs=split[false].Where(LevelEdits.IsSignalDefinition).ToArray();
@@ -70,7 +85,7 @@ internal sealed partial class LevelEdits
                 foreach(var (key,fresh) in graphKeys)
                 {
                     var asset=key.Domain==10001?new ImportedAssetKey(23,0,key.Id):
-                        key.Family is 20000 or 20003 or 20005?new(5,0,key.Id):new(1,3,key.Id);
+                        Snapshot.IsServerGraphFamily(key.Family)?new(5,0,key.Id):new(1,3,key.Id);
                     mapping[asset]=fresh;
                 }
                 foreach(var d in levelAssets.Where(d=>AssetLibrary.PayloadKind(d) is 33 or 34))

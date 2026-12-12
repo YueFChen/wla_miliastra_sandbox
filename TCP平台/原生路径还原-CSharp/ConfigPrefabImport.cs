@@ -66,6 +66,11 @@ internal sealed partial class LevelEdits
                 byte[] row=Wire.One(Wire.One(doc,15),1);
                 if(Proto.Number(row,1)!=old || old<=start || old>=start+0x400000)
                     throw new InvalidDataException("Config prefab ID does not match its category");
+                // This importer remaps config fields, not PlayerBP references.
+                // Never carry the source role's graph IDs into a different level.
+                if(group.Key==4 && Proto.Records(row,5).Where(c=>Wire.Num(c,1)==3)
+                    .SelectMany(c=>Proto.Records(c,13)).SelectMany(links=>Proto.Records(links,1)).Any())
+                    throw new InvalidDataException("不支持导入带 PlayerBP 挂载的职业，请单独导入职业图并核实目标挂载");
                 var details=Proto.Records(row,4).ToArray();
                 ulong[] allowed=group.Key switch {
                     6 or 28=>[1,component,35,36],4=>[1,8,9,10,11,25,26,27,101,102],_=>[1,component]
