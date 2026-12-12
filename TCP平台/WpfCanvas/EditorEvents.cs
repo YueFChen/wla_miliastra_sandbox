@@ -79,8 +79,19 @@ internal static class EditorEvents
         var path=Environment.GetEnvironmentVariable("BEYOND_OFFLINE_LEVEL");
         if(path==null || Path.GetDirectoryName(path) is not string directory)return watchers;
         var level=new DirectoryInfo(directory);
-        var folders=new List<(string Folder,string Filter,bool Recursive)>{(directory,Path.GetFileName(path)+"*",false),
-            (Path.Combine(directory,"external_lua_file"),"*",true),(Path.Combine(directory,"default_import_file"),"*",true)};
+        // Restore swaps external_lua_file. A watcher rooted on it follows the
+        // old directory into the journal and blocks renaming the journal.
+        var folders=new List<(string Folder,string Filter,bool Recursive)>{(directory,"*",true)};
+        string levelFile=Path.GetFileName(path);
+        bool ProjectFile(string fullPath)
+        {
+            string name=Path.GetRelativePath(directory,fullPath);
+            int split=name.IndexOf(Path.DirectorySeparatorChar);
+            if(split<0 && name.StartsWith(levelFile,StringComparison.OrdinalIgnoreCase))return true;
+            string first=split<0?name:name[..split];
+            return first.Equals("external_lua_file",StringComparison.OrdinalIgnoreCase)
+                || first.Equals("default_import_file",StringComparison.OrdinalIgnoreCase);
+        }
         if(level.Parent?.Name=="Beyond_Local_Save_Level" && level.Parent.Parent is {} account)
         {
             folders.Add((Path.Combine(account.FullName,"Beyond_Debug_Log"),"*.gia",false));
@@ -92,9 +103,12 @@ internal static class EditorEvents
             try{
                 var watcher=new FileSystemWatcher(folder,filter){IncludeSubdirectories=recursive,
                     NotifyFilter=NotifyFilters.FileName|NotifyFilters.DirectoryName|NotifyFilters.LastWrite|NotifyFilters.Size};
-                FileSystemEventHandler log=(_,e)=>Log("file",e.ChangeType.ToString(),e.FullPath);
+                bool Relevant(string file)=>folder!=directory || ProjectFile(file);
+                FileSystemEventHandler log=(_,e)=>{if(Relevant(e.FullPath))Log("file",e.ChangeType.ToString(),e.FullPath);};
                 watcher.Created+=log;watcher.Deleted+=log;watcher.Changed+=log;
-                watcher.Renamed+=(_,e)=>Log("file","Renamed",e.OldFullPath+" → "+e.FullPath);
+                watcher.Renamed+=(_,e)=>{
+                    if(Relevant(e.OldFullPath) || Relevant(e.FullPath))Log("file","Renamed",e.OldFullPath+" → "+e.FullPath);
+                };
                 watcher.Error+=(_,e)=>Log("file","WatcherError",e.GetException().Message);
                 watcher.EnableRaisingEvents=true;watchers.Add(watcher);
             }catch(Exception ex) when(ex is IOException or UnauthorizedAccessException){Log("file","WatchFailed",ex.Message);}
