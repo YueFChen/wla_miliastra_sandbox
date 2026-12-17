@@ -1,50 +1,19 @@
-# Third-Party Notices
+# Third-party notices
 
-This repository contains original source code plus third-party documentation,
-knowledge archives and build support.
+## Miliastra Sandbox Plus
 
-## MCP specification documents
-
-`TCP平台/MCP开发/` contains copies of Model Context Protocol specification and
-developer documentation. Copyright belongs to the Model Context Protocol
-authors. These documents are included for offline reference only and remain
-under their original license.
+This repository is a fork of [Miliastra Sandbox Plus](https://github.com/ThaiShangWangQing/miliastra-sandbox-plus) by ThaiShangWangQing and contributors. The original copyright notice and MIT terms are preserved in [LICENSE](LICENSE). Earlier revisions, including the [pre-migration notices](https://github.com/YueFChen/wla_miliastra_sandbox/blob/0e37e41f1cd4c402d98f07e014010a71bf26e7f7/THIRD_PARTY_NOTICES.md), remain available in Git history.
 
 ## Lua
 
-`TCP平台/原生路径还原-CSharp/LuaCompiler/LICENSE.txt` is the MIT license for
-Lua 5.3.5. The compiled Lua syntax helper is included under that license.
+The Lua 5.3.5 syntax helper uses the [Lua MIT license](dotnet/Sandbox.Session/LuaCompiler/LICENSE.txt). The runtime build includes this text in its notices directory.
 
-## Miliastra Toolbox snapshot
+## Runtime, host SDK and UI
 
-`TCP平台/知识库/Miliastra-toolbox-main/` is a snapshot of the third-party
-"千星奇域工具箱" project by 神奇嘟嘟可
-(https://github.com/1475505/Miliastra-toolbox). No standalone LICENSE file was
-found in the snapshot; copyright remains with its original author. Confirm
-redistribution permission with the upstream project before publishing or
-redistributing this directory.
+The Windows runtime is produced by .NET self-contained publication. The build copies the SDK's license and third-party notices to the package. [Wonderland Assistant](https://github.com/YueFChen/Wonderland_Assistant) provides the plugin SDK, UI components and build tools under [Apache-2.0](https://github.com/YueFChen/Wonderland_Assistant/blob/main/LICENSE). Other dependencies retain their individual licenses.
 
-## Update-log comparison archive
+## Editor, catalogs and historical documents
 
-`TCP平台/知识库/更新日志内容对比/` is the 千星奇域更新日志对比工具
-(https://github.com/ThaiShangWangQing/-) and is covered by its own MIT `LICENSE`
-file. The archived HTML, guides and downloaded assets may contain official or
-community documentation; copyright for that content remains with the original
-authors.
+The official game, editor and derived data belong to their respective rightsholders. Deployment verifies a compatible installation and copies the required editor files locally. The version pack is prepared outside the plugin. Keep player files, previews, logs and backups local.
 
-## Knowledge index
-
-The published documentation index remains the property of its respective
-authors. Session blob caches, user levels, logs and local backups are omitted.
-
-## Runtime and editor data
-
-The Windows bundle contains .NET and Python with the license files in
-运行环境/dotnet and 运行环境/Python. Dependency license notices are retained in
-the respective dist-info directories. These components are subject to their
-own terms. The MIT license of the project applies to its original code.
-
-The node-definition index and embedded catalog data come from the supported
-editor version. They remain the property of their respective owners.
-The game client and WPF editor program are not distributed. The local setup
-step reads a compatible installation and verifies the editor files.
+Archived MCP documentation, the [Miliastra Toolbox](https://github.com/1475505/Miliastra-toolbox) snapshot by 神奇嘟嘟可 and the [update comparison archive](https://github.com/ThaiShangWangQing/-) are excluded from the new runtime and working tree. Their original terms still apply to historical copies. The archived toolbox snapshot carried no standalone license. Check permissions before redistributing any historical materials.
