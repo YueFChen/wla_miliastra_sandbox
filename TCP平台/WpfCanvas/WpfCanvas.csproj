@@ -1,6 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <OutputType>Exe</OutputType>
+    <Version>1.12.0</Version>
     <UseAppHost>false</UseAppHost>
     <RollForward>Major</RollForward>
     <TargetFramework>net8.0-windows</TargetFramework>
@@ -9,6 +10,7 @@
     <Nullable>enable</Nullable>
     <NuGetAudit>false</NuGetAudit>
     <AssemblyName>OfflineCanvas</AssemblyName>
+    <AssemblyName Condition="'$(GameEditor)' == 'true'">MiliastraGameCanvas73</AssemblyName>
   </PropertyGroup>
   <ItemGroup>
     <Compile Remove="HookRouter\**" />

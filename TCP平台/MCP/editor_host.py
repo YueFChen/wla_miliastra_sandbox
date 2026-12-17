@@ -49,8 +49,14 @@ def ok(data, **context):
 def pipe_call(instance, action, **arguments):
     if not re.fullmatch(r"[0-9a-f]{32}", instance):
         raise Failure("UNKNOWN_SESSION", "无效会话标识")
-    path = "\\\\.\\pipe\\" + PREFIX + instance
-    request = json.dumps(dict(action=action, **arguments), sort_keys=True, ensure_ascii=False, allow_nan=False).encode("utf8")
+    return request_pipe(PREFIX+instance,dict(action=action, **arguments))
+
+def request_pipe(instance, payload):
+    if not re.fullmatch(r"BeyondOfflineMcp-[0-9a-f]{32}|MiliastraOnline-[0-9]{1,10}",instance):
+        raise Failure("UNKNOWN_SESSION","无效的编辑器管道")
+    path = "\\\\.\\pipe\\" + instance
+    request = json.dumps(payload, sort_keys=True, ensure_ascii=False, allow_nan=False).encode("utf8")
+    if len(request)>67108864:raise Failure("REQUEST_TOO_LARGE","请求超过 64 MiB")
     started = time.monotonic()
     kernel=ctypes.WinDLL("kernel32",use_last_error=True)
     create=kernel.CreateFileW
@@ -158,7 +164,7 @@ def launch_owned(args):
         if p.returncode:
             raise Failure("LAUNCH_FAILED", diagnostic.strip())
     else:
-        exe = HOST/"bin/r3.21/NativeSession.exe"
+        exe = HOST/"bin/r3.22/NativeSession.exe"
         runtime=PROJECT.parent/"运行环境/dotnet"
         environment=dict(os.environ)
         if runtime.is_dir(): environment.update(DOTNET_ROOT=str(runtime), DOTNET_ROOT_X64=str(runtime),BEYOND_MCP_DATA=str(PROJECT.parent/"数据"),
@@ -219,6 +225,14 @@ class Snapshot:
                         self.names[k] = graph_name(row)
                     for script in values(doc,30):
                         self.names[k] = readable(next(iter(values(only(script,1),2)),b""))
+                    if k[1:3] == ("1","36"):
+                        for notice in values(doc,31):
+                            item = only(notice,1)
+                            body = next(iter(values(item,2)),b"")
+                            self.names[k] = readable(next(iter(values(body,501)),b""))
+                            descriptor = next(iter(values(body,3)),b"")
+                            if num(descriptor,2):
+                                self.edges.add((k,("0","1","15",str(num(descriptor,2))),"notification.structure"))
                     for dep in values(doc,2):
                         self.edges.add((k,key(dep),"document.f2"))
         # Treat graph node definitions and typed pins as references. Integers in

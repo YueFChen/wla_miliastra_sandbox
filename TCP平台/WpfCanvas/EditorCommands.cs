@@ -31,19 +31,34 @@ internal static class EditorCommands
         ?? throw new InvalidOperationException("当前画布没有可写历史");
     internal static int Index(object history) => (int)Call(history, EditorProfile.Get("historyIndex"))!;
 
-    private static object Resolve(uint family, uint id, bool compound)
+    // Connecting the TCP socket precedes the first 1017 being applied to the registry.
+    // Only wait for the first model, without blocking the WPF dispatcher or retrying an edit.
+    private static bool registryReady;
+    internal static object? LookupGraph(uint family, uint id, int kind)
     {
         var editor = AppDomain.CurrentDomain.GetAssemblies().Single(a => a.GetName().Name == "BeyondEditor");
         var manager = editor.GetType(EditorProfile.Get("windowManager"), true)!;
         var keyType = manager.GetMethod(EditorProfile.Get("openGraphKey"))!.GetParameters()[0].ParameterType;
         var constructor = keyType.GetConstructors(Instance).Single(c => c.GetParameters().Length == 4);
         var part = constructor.GetParameters()[0].ParameterType;
-        var key = constructor.Invoke([Enum.ToObject(part, compound ? 10001 : 10000),
-            Enum.ToObject(part, family), Enum.ToObject(part, compound ? 22001 : 21001), id]);
-        var model = Call(key, EditorProfile.Get(compound ? "definitionKeyLookup" : "graphKeyLookup"));
+        var key = constructor.Invoke([Enum.ToObject(part, kind == 22001 ? 10001 : 10000),
+            Enum.ToObject(part, family), Enum.ToObject(part, kind), id]);
+        return Call(key, EditorProfile.Get(kind == 22001 ? "definitionKeyLookup" : "graphKeyLookup"));
+    }
+
+    private static async Task<object> ResolveAsync(uint family, uint id, bool compound, CancellationToken token)
+    {
+        int kind = compound ? 22001 : 21001;
+        var model = LookupGraph(family, id, kind);
+        for (int attempt = 0; !registryReady && model == null && attempt < 40; attempt++)
+        {
+            await Task.Delay(200, token);
+            model = LookupGraph(family, id, kind);
+        }
         if (model == null) throw new InvalidOperationException($"当前编辑器中没有对应的{(compound ? "复合定义" : "节点图")} {family}/{id}");
         if (compound && Call(model, EditorProfile.Get("compoundImplementation")) == null)
             throw new InvalidDataException("该定义没有可编辑的复合实现图");
+        registryReady = true;
         return model;
     }
 
@@ -86,13 +101,19 @@ internal static class EditorCommands
         info["saved"] = false;
         try
         {
-            var path = Environment.GetEnvironmentVariable("BEYOND_OFFLINE_LEVEL")!;
+            var path = OnlineSession.LevelPath;
             var definition = compound ? canvas.GetType().GetField(EditorProfile.Get("compoundGraphField"), Instance)!.GetValue(canvas) : null;
             var expected = GraphExport.Serialize(EditorProfile.Graph(canvas)!, definition);
             // A compound tab edits a temporary 21004 clone. The native confirmation
             // routine commits it to the original implementation and sends 1014.f6.
             Call(canvas, EditorProfile.Get(compound ? "saveCompound" : "saveGraph"));
             info["saveRequested"] = true;
+            if (OnlineSession.Enabled)
+            {
+                info["detail"]="已向游戏原生编辑器提交保存请求。请在游戏中保存关卡，确认写入结果。";
+                return info;
+            }
+            if(path==null)throw new IOException("未找到离线存档。");
             if (compound)
             {
                 var implementation = Call(graph, EditorProfile.Get("compoundImplementation"))!;
@@ -146,7 +167,7 @@ internal static class EditorCommands
         }
         uint family = Id(Text(args, "family")), id = Id(Text(args, "id"));
         bool compound = args.TryGetProperty("compound", out var isCompound) && isCompound.GetBoolean();
-        var graph = Resolve(family, id, compound);
+        var graph = await ResolveAsync(family, id, compound, token);
         ContentValidation.Hide(window);
         var canvas = ExistingCanvas(graph) ?? await GraphExport.Open(graph);
         await Application.Current.Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ContextIdle, token);
@@ -168,8 +189,9 @@ internal static class EditorCommands
         if (action == "graph.export")
         {
             var path = Text(args, "destination") ?? "";
-            if (!Path.IsPathFullyQualified(path) || !Path.GetExtension(path).Equals(".png", StringComparison.OrdinalIgnoreCase))
-                throw new ArgumentException("PNG 导出需要完整目标文件路径");
+            var extension=Path.GetExtension(path).ToLowerInvariant();
+            if (!Path.IsPathFullyQualified(path) || (extension!=".png" && !(OnlineSession.Enabled && extension is ".json" or ".gia")))
+                throw new ArgumentException("请指定完整的导出路径和支持的扩展名。");
             if (File.Exists(path)) throw new IOException("导出目标已存在");
             await GraphExport.WriteFile(graph, canvas, path, overwrite:false);
             await using var image = File.OpenRead(path);

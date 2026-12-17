@@ -65,7 +65,7 @@ if (Test-Path -LiteralPath $portableDotnet) { $env:DOTNET_ROOT_X64=$portableDotn
 if (Test-Path -LiteralPath (Join-Path $PSScriptRoot '..\..\运行环境\Python\python.exe')) { $env:BEYOND_MCP_DATA=Join-Path $bundle '数据' }
 $LevelFile = (Get-Item -LiteralPath $LevelFile).FullName
 $Editor = (Get-Item -LiteralPath $Editor).FullName
-$serviceExe = (Get-Item -LiteralPath (Join-Path $PSScriptRoot 'bin\r3.21\NativeSession.exe')).FullName
+$serviceExe = (Get-Item -LiteralPath (Join-Path $PSScriptRoot 'bin\r3.22\NativeSession.exe')).FullName
 $match = [regex]::Match($LevelFile,'\\([0-9]+)\\Beyond_Local_Save_Level\\',[Text.RegularExpressions.RegexOptions]::IgnoreCase)
 if ($Uid -and $match.Success -and $Uid -ne $match.Groups[1].Value){throw '指定 UID 与存档所在账号不一致'}
 if (!$Uid) {
@@ -115,6 +115,17 @@ if ($runningEditor) {
     }
     throw '请先在已打开的 WPF 编辑器保存并关闭窗口，再运行本命令。'
 }
+# WPF has a per-user singleton. Do not publish an offline port over a live game session.
+if (Get-Process -Name BeyondEditor -ErrorAction SilentlyContinue) {
+    throw '已有其他千星沙箱窗口。请保存并正常关闭后再启动离线编辑器。'
+}
+$gamePort=Get-ItemPropertyValue -LiteralPath 'HKCU:\Software\miHoYo\BeyondAssistEditor' -Name port_h2088097884 -ErrorAction SilentlyContinue
+if ($gamePort -and (Get-Process -Name YuanShen -ErrorAction SilentlyContinue)) {
+    $gameIds=@(Get-Process -Name YuanShen -ErrorAction SilentlyContinue|Select-Object -ExpandProperty Id)
+    if (Get-NetTCPConnection -State Listen -LocalPort $gamePort -ErrorAction SilentlyContinue|Where-Object {$_.OwningProcess -in $gameIds}) {
+        throw '当前游戏关卡仍拥有节点图连接。请先退出关卡编辑模式，或使用“启动在线编辑器.cmd”。'
+    }
+}
 $startedHere = !$service
 try {
     if ($startedHere) {
@@ -137,7 +148,7 @@ try {
     # A previous test server may have published a different port.
     $key='HKCU:\Software\miHoYo\BeyondAssistEditor'
     New-ItemProperty -LiteralPath $key -Name 'port_h2088097884' -Value $Port -PropertyType DWord -Force | Out-Null
-    $canvas = (Get-Item -LiteralPath (Join-Path $PSScriptRoot '..\WpfCanvas\bin\r1.11.0\OfflineCanvas.dll')).FullName
+    $canvas = (Get-Item -LiteralPath (Join-Path $PSScriptRoot '..\WpfCanvas\bin\r1.12.0\OfflineCanvas.dll')).FullName
     $start=[Diagnostics.ProcessStartInfo]::new()
     $start.FileName=$Editor
     $start.WorkingDirectory=Split-Path -Parent $Editor
