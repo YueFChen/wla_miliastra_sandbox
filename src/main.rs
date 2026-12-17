@@ -26,7 +26,7 @@ impl Drop for RequestGuard {
 fn dispatch(
     host: HostClient,
     method: String,
-    params: Value,
+    mut params: Value,
     request_id: Option<String>,
 ) -> Result<Value, PluginError> {
     if method == "__cancel" {
@@ -49,12 +49,20 @@ fn dispatch(
         "environment.get",
         "environment.setup",
         "workspace.create",
+        "workspace.list",
+        "workspace.export",
+        "editor.transaction",
         "session.list",
         "session.open",
         "session.attach",
         "session.close",
         "online.start",
         "graph.list",
+        "graph.get",
+        "signal.list",
+        "signal.references",
+        "resource.list",
+        "resource.references",
         "validation.run",
         "backup.list",
         "backup.create",
@@ -73,6 +81,12 @@ fn dispatch(
     ];
     if !ALLOWED.contains(&method.as_str()) {
         return Err(PluginError::new("METHOD_NOT_FOUND", "不支持的操作"));
+    }
+    // Compact desktop resource lists without changing the legacy Bridge or MCP response.
+    if method == "resource.list"
+        && let Some(object) = params.as_object_mut()
+    {
+        object.insert("compact".into(), Value::Bool(true));
     }
     let id = request_id.unwrap_or_default();
     let cancelled = Arc::new(AtomicBool::new(false));

@@ -1,0 +1,114 @@
+.level-workbench {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  container-type: inline-size;
+}
+.level-workbench code {
+  overflow-wrap: anywhere;
+}
+.level-workbench .actions button.active {
+  border-color: #6c9bf4;
+  background: #6c9bf422;
+  font-weight: 700;
+}
+.level-workbench button {
+  padding: 8px 11px;
+  border: 1px solid var(--wa-border, #8886);
+  border-radius: 7px;
+  color: inherit;
+  background: transparent;
+}
+.level-workbench .level-columns {
+  display: grid;
+  grid-template-columns: minmax(220px, 0.85fr) minmax(0, 1.4fr);
+  gap: 20px;
+  margin: 20px 0;
+}
+.level-workbench .level-columns > section,
+.level-workbench .level-edit {
+  min-width: 0;
+  padding: 16px;
+  border: 1px solid var(--wa-border, #8885);
+  border-radius: 10px;
+}
+.level-workbench .level-columns > div {
+  min-width: 0;
+}
+.level-workbench .level-filters {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 140px), 1fr));
+  gap: 0 10px;
+}
+.level-workbench .level-list,
+.level-workbench .level-nodes,
+.level-workbench .level-reference-list {
+  display: grid;
+  gap: 7px;
+  max-height: 440px;
+  overflow: auto;
+  margin: 14px 0;
+}
+.level-workbench .level-reference-result {
+  padding: 12px;
+  border: 1px solid var(--wa-border, #8885);
+  border-radius: 8px;
+  margin: 12px 0;
+}
+.level-workbench .level-pagination {
+  display: flex;
+  gap: 8px;
+  margin: 10px 0;
+}
+.level-workbench .level-list button,
+.level-workbench .level-row {
+  display: grid;
+  width: 100%;
+  text-align: left;
+  gap: 5px;
+}
+.level-workbench .level-list button.selected {
+  border-color: #6c9bf4;
+  background: #6c9bf414;
+}
+.level-workbench .level-list small {
+  opacity: 0.7;
+}
+.level-workbench .level-nodes > div,
+.level-workbench .level-ref {
+  padding: 9px;
+  border-bottom: 1px solid #8884;
+}
+.level-workbench .level-nodes button,
+.level-workbench .level-ref button {
+  margin-left: 8px;
+}
+.level-workbench details {
+  margin: 12px 0;
+}
+.level-workbench summary {
+  cursor: pointer;
+}
+.level-workbench .level-plan {
+  margin-top: 15px;
+  padding: 14px;
+  background: #6c9bf414;
+  border-radius: 8px;
+}
+.level-workbench .level-confirm {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.level-workbench .level-confirm input {
+  width: auto;
+}
+@media (max-width: 760px) {
+  .level-workbench .level-columns {
+    grid-template-columns: 1fr;
+  }
+}
+@container (max-width: 540px) {
+  .level-workbench .level-columns {
+    grid-template-columns: 1fr;
+  }
+}

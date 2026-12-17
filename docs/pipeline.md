@@ -46,9 +46,11 @@ if (Test-Path -LiteralPath "$pluginHome/data/current/manifest.json") {
 | 新目录中的文件 | 用途 |
 |---|---|
 | `report.json` | 版本检查、输入与输出摘要、运行记录数、音频和图像覆盖、可选的基线摘要 |
-| `pack/` | 在 WLA 环境页选择此子目录作为补充包。四张表及其来源记录均已生成 |
-| `audio-bindings.json`、`visual-bindings.json` | 独立的本机索引。分别按[音频](audio-bindings.md)和[图像](visual-bindings.md)说明部署到插件数据目录 |
+| `pack/` | 只部署补充包时选择这个目录。包含四张表及来源记录 |
+| `audio-bindings.json`、`visual-bindings.json` | 选择整套资料根目录时一并部署。也可按[音频](audio-bindings.md)或[图像](visual-bindings.md)说明独立更新 |
 | `diff.json` | 仅指定 `-Baseline` 时生成。比较两份运行包的条目和节点定义，详情见[数据差异](data.md) |
+
+自 0.2.5 起，用「环境与资料 → 选择数据包目录」选中 `$next`，再点「准备环境」即可导入整套资料。必须同时提供 `pack/` 和两份索引。部署会核对同版运行包与索引指纹，校验暂存副本后再切换。缺少任一项时停止，切换失败会按相反顺序恢复旧文件。只选择 `$next/pack` 或复用现有运行包时，已有索引保持原样。
 
 只在所有核验通过后生成目标目录。此命令保留原有安装和基线，不自动切换版本，不提取图片或音频。与当前包对比可以验证重建是否一致，与上个版本对比可以定位新增、移除及变更。目录变化和节点定义的细分变化采用不同口径，不能相加。
 

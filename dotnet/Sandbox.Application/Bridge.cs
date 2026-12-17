@@ -179,6 +179,8 @@ public sealed class Bridge(bool trusted, string? workspace = null, bool online =
                     var info = await Info(session);
                     if (info["status"]?.ToString() != "ok")
                         return info;
+                    if (p["expectedRevision"] != null && !string.Equals(p["expectedRevision"]!.ToString(), info["revision"]?.ToString(), StringComparison.OrdinalIgnoreCase))
+                        throw new BridgeException("REVISION_CONFLICT", "关卡修订已变化");
                     var snapshot = await OfflineCall(session, new JsonObject { ["action"] = "snapshot", ["expectedRevision"] = info["revision"]?.DeepClone() });
                     if (snapshot["status"]?.ToString() != "ok")
                         return snapshot;
@@ -214,7 +216,7 @@ public sealed class Bridge(bool trusted, string? workspace = null, bool online =
                     {
                         byte[] key = Wire.One(doc, 1);
                         if (method == "resource.list")
-                            items.Add(new JsonObject { ["key"] = Key(key), ["recordBase64"] = Convert.ToBase64String(doc) });
+                            items.Add(p["compact"]?.GetValue<bool>() == true ? new JsonObject { ["key"] = Key(key) } : new JsonObject { ["key"] = Key(key), ["recordBase64"] = Convert.ToBase64String(doc) });
                         else
                         {
                             void AddReference(byte[] target, string field)
@@ -316,6 +318,8 @@ public sealed class Bridge(bool trusted, string? workspace = null, bool online =
                     var info = await Info(session);
                     if (info["status"]?.ToString() != "ok")
                         return info;
+                    if (p["expectedRevision"] != null && !string.Equals(p["expectedRevision"]!.ToString(), info["revision"]?.ToString(), StringComparison.OrdinalIgnoreCase))
+                        throw new BridgeException("REVISION_CONFLICT", "关卡修订已变化");
                     var snapshot = await OfflineCall(session, new JsonObject { ["action"] = "snapshot", ["expectedRevision"] = info["revision"]?.DeepClone() });
                     if (snapshot["status"]?.ToString() != "ok")
                         return snapshot;
@@ -424,57 +428,11 @@ public sealed class Bridge(bool trusted, string? workspace = null, bool online =
                     });
                 }
             case "workspace.create":
-                {
-                    if (!trusted)
-                        throw new BridgeException("PATH_DENIED", "创建工作副本仅供可信本地调用");
-                    string source = Path.GetFullPath(Text(p, "levelPath"));
-                    if (!File.Exists(source) || !source.EndsWith(".gil", StringComparison.OrdinalIgnoreCase))
-                        throw new BridgeException("INVALID_ARGUMENT", "关卡必须是现有 GIL 文件");
-                    if (!Regex.IsMatch(Path.GetFileNameWithoutExtension(source), "^[0-9]+$"))
-                        throw new BridgeException("INVALID_ARGUMENT", "关卡文件名必须是数字编号");
-                    byte[] original = await File.ReadAllBytesAsync(source);
-                    if (original.Length < 24 || System.Buffers.Binary.BinaryPrimitives.ReadUInt32BigEndian(original.AsSpan(16, 4)) != original.Length - 24 ||
-                        Wire.Num(original[20..^4], 1).ToString() != Path.GetFileNameWithoutExtension(source))
-                        throw new BridgeException("INVALID_GIL", "关卡编号或容器格式与文件名不匹配");
-                    string directory = Path.Combine(Home, "workspaces", Path.GetFileNameWithoutExtension(source) + "-" + Guid.NewGuid().ToString("N"));
-                    Directory.CreateDirectory(directory);
-                    var hashes = new JsonObject();
-                    void CopyFile(string from, string to)
-                    {
-                        if ((File.GetAttributes(from) & FileAttributes.ReparsePoint) != 0)
-                            throw new BridgeException("PATH_DENIED", "源文件不能是链接");
-                        File.Copy(from, to);
-                        using var a = File.OpenRead(from);
-                        using var b = File.OpenRead(to);
-                        var first = System.Security.Cryptography.SHA256.HashData(a);
-                        var second = System.Security.Cryptography.SHA256.HashData(b);
-                        if (!first.AsSpan().SequenceEqual(second))
-                            throw new BridgeException("COPY_FAILED", "副本哈希不一致");
-                        hashes[Path.GetRelativePath(directory, to)] = Convert.ToHexStringLower(first);
-                    }
-                    void CopyTree(string from, string to)
-                    {
-                        if ((File.GetAttributes(from) & FileAttributes.ReparsePoint) != 0)
-                            throw new BridgeException("PATH_DENIED", "Lua 目录不能是链接");
-                        Directory.CreateDirectory(to);
-                        foreach (string f in Directory.EnumerateFiles(from))
-                            CopyFile(f, Path.Combine(to, Path.GetFileName(f)));
-                        foreach (string d in Directory.EnumerateDirectories(from))
-                            CopyTree(d, Path.Combine(to, Path.GetFileName(d)));
-                    }
-                    string target = Path.Combine(directory, Path.GetFileName(source));
-                    CopyFile(source, target);
-                    if (hashes[Path.GetFileName(source)]?.ToString() != Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(original)))
-                        throw new BridgeException("REVISION_CONFLICT", "复制期间源关卡已变化");
-                    foreach (string suffix in new[] { ".comments.json", ".logsettings.pb" })
-                        if (File.Exists(source + suffix))
-                            CopyFile(source + suffix, target + suffix);
-                    string lua = Path.Combine(Path.GetDirectoryName(source)!, "external_lua_file");
-                    if (Directory.Exists(lua))
-                        CopyTree(lua, Path.Combine(directory, "external_lua_file"));
-                    await File.WriteAllTextAsync(Path.Combine(directory, "stage.json"), new JsonObject { ["source"] = source, ["levelId"] = long.Parse(Path.GetFileNameWithoutExtension(source)), ["files"] = hashes }.ToJsonString());
-                    return Ok(new JsonObject { ["levelPath"] = target, ["sourcePath"] = source });
-                }
+            case "workspace.list":
+            case "workspace.export":
+                if (!trusted)
+                    throw new BridgeException("PATH_DENIED", "工作区操作仅供可信本地调用");
+                return await WorkspaceService.Invoke(method, p, Home, path => new Bridge(false, Path.Combine(Home, "workspaces")).CheckPath(path));
             case "environment.setup":
             case "online.start":
                 {

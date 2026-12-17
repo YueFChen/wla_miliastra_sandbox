@@ -19,5 +19,6 @@ export type Environment = {
   editorVersion?: string;
   dataReady: boolean;
   message?: string;
+  gamePath?: string | null;
 };
 export const host = createPluginHostClient("wla_miliastra_sandbox");

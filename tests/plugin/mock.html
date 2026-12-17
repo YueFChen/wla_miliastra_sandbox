@@ -26,63 +26,145 @@
       contributionId: "main",
       nonce: "mock",
     };
+    // Only synthetic paths and records. Reloading discards all changes.
+    const copies = [];
+    function createCopy(sourcePath) {
+      const levelPath = 'C:/Sandbox/workspaces/1073741827-demo' + copies.length + '/1073741827.gil';
+      const entry = {levelPath, sourcePath, levelId: '1073741827', modifiedAt: new Date().toISOString(), hasLua: true};
+      copies.unshift(entry);
+      return entry;
+    }
+    const first = createCopy("C:/Project/1073741827-sample.gil");
+    const states = new Map();
+    function copyState(path) {
+      if (!states.has(path)) states.set(path, {
+        revision: "a".repeat(64), graphs: [
+          { family: "20004", id: "1001", name: "示例节点图", kind: "ordinary" },
+          { family: "20000", id: "1002", name: "计算得分", kind: "compound" },
+        ], backups: [],
+      });
+      return states.get(path);
+    }
+    let sessions = [{session: "mock", levelPath: first.levelPath, mode: "headless"}];
+    const resourceKey = {domain:"0",kind:"23",subtype:"0",id:"1001"};
+    function snapshot(state, label) {
+      const entry = {id: "example-backup-" + (state.backups.length + 1), created:new Date().toISOString(),
+                     label, revision:state.revision, graphs:structuredClone(state.graphs)};
+      state.backups.unshift(entry);
+      return entry;
+    }
+    snapshot(copyState(first.levelPath), "测试备份");
+    const env = {version: "0.2.5", home: "C:/Sandbox", gamePath: "C:/Game", editorReady: true, editorVersion:"CN 7.3", dataReady: true};
+    if (location.search === "?empty") {
+      env.editorReady = env.dataReady = false;
+      env.gamePath = "";
+      sessions = [];
+      copies.length = 0;
+      states.clear();
+    }
     frame.onload = () =>
       frame.contentWindow.postMessage({ ...base, type: "host_init" }, "*");
     window.addEventListener("message", (e) => {
       const m = e.data;
       if (m.type !== "call") return;
+      const arg = m.params ?? {};
+      const selected = sessions.find(x => x.session === arg.session);
+      const state = selected && copyState(selected.levelPath);
+      const info = entry => ({...entry, revision:copyState(entry.levelPath).revision});
       let data = {};
       switch (m.method) {
         case "environment.get":
-          data = {
-            version: "0.2.4",
-            home: "C:/Sandbox",
-            editorReady: true,
-            editorVersion: "7.3",
-            dataReady: true,
-          };
+          data = env;
+          break;
+        case "environment.setup":
+          Object.assign(env, {gamePath:arg.gamePath, editorReady:true, dataReady:env.dataReady || !!arg.dataPack});
+          data = {output:"环境已准备"};
+          break;
+        case "workspace.list":
+          data = {items:copies, skipped:0};
+          break;
+        case "workspace.create":
+          data = createCopy(arg.levelPath);
+          break;
+        case "workspace.export":
+          data = {levelPath:arg.destination + "/export/1073741827.gil", files:3, revision:arg.expectedRevision};
           break;
         case "session.list":
-          data = {
-            sessions: [
-              {
-                session: "mock",
-                levelPath: "C:/Sandbox/示例关卡.gil",
-                revision: "sample-revision",
-                mode: "headless",
-              },
-            ],
-          };
+          data = {sessions:sessions.map(info)};
+          break;
+        case "session.open": {
+          let entry = sessions.find(x=>x.levelPath === arg.levelPath);
+          if (!entry) {
+            entry = {session:crypto.randomUUID(),levelPath:arg.levelPath,mode:"headless"};
+            sessions.push(entry);
+          }
+          if (arg.openWpf) entry.mode = "wpf";
+          data = info(entry);
+          break;
+        }
+        case "session.close":
+          sessions = sessions.filter(x => x !== selected);
+          data = {closed:true};
+          break;
+        case "session.attach":
+          data = info(selected);
           break;
         case "graph.list":
-          data = {
-            graphs: [{ family: "20004", id: "1001", name: "示例节点图" }],
-          };
+          data = {graphs:state.graphs.filter(g=>arg.includeCompound || g.kind === "ordinary")};
           break;
-        case "backup.list":
-          data = {
-            items: [
-              {
-                id: "example-backup",
-                created: "2026-01-01",
-                label: "测试备份",
-              },
-            ],
-            backups: [
-              {
-                id: "example-backup",
-                created: "2026-01-01",
-                label: "测试备份",
-              },
-            ],
-          };
+        case "graph.get":
+          data = {...state.graphs.find(g=>g.id === arg.id), total:1, edges:[], variables:[],
+            items:[{id:"1", position:{x:0,y:700}, definition:[{"5":"71"}], pins:[]}]};
           break;
+        case "signal.list":
+          data = {items:[{name:"回合开始",revision:"2"}],total:1};
+          break;
+        case "signal.references":
+          data = {name:arg.name,total:1,references:[{...state.graphs[0],graphName:state.graphs[0].name,nodeId:"1",role:"sender"}]};
+          break;
+        case "resource.list":
+          data = {items:[{key:resourceKey}],total:1};
+          break;
+        case "resource.references":
+          data = {items:[{from:{...resourceKey,id:"2010"},to:resourceKey,field:"mount.graph"}],total:1,indexed:["PlayerBP mount.graph"]};
+          break;
+        case "diagnostics.logs":
+          data = {logs:[{name:"session.log",text:"已读取工作副本。"}]};
+          break;
+        case "editor.invoke":
+          data = arg.operation === "graph.export" ? {path:arg.arguments.destination,sha256:state.revision,size:1024} : {saved:true};
+          break;
+        case "editor.transaction": {
+          const step = arg.changes[0], next = step.arguments;
+          const id = next.id || String(1001 + state.graphs.length);
+          const candidateRevision = state.revision === "a".repeat(64) ? "b".repeat(64) : "a".repeat(64);
+          if (!arg.preview) {
+            if (step.operation === "graph.create") state.graphs.push({...next,id,kind:"ordinary"});
+            else state.graphs.find(x=>x.id===id).name = next.name;
+            state.revision = candidateRevision;
+          }
+          data = {committed:!arg.preview, candidateRevision, results:[{id,family:next.family}]};
+          break;
+        }
+        case "backup.create":
+          data = snapshot(state, arg.label || "手动备份");
+          break;
+        case "backup.list": {
+          const rows = state.backups.map(({graphs,...entry}) => entry);
+          data = {items:rows,backups:rows};
+          break;
+        }
+        case "backup.restore": {
+          const entry = state.backups.find(x=>x.id===arg.id);
+          if (entry && !arg.preview) {state.revision = entry.revision; state.graphs = structuredClone(entry.graphs);}
+          data = {id:arg.id,committed:!!entry&&!arg.preview,candidateRevision:entry?.revision,scope:"level+comments+logsettings+external_lua_file"};
+          break;
+        }
         case "validation.run":
-          data = {
-            results: [
-              { title: "示例检查", status: "passed", detail: "测试数据" },
-            ],
-          };
+          data = {revision:state.revision,results:[
+              { title:"脚本映射",status:"passed",detail:"检查通过" },
+              { title:"在线运行",status:"unavailable",detail:"请在游戏中复核" }
+          ]};
           break;
         case "data.check_version":
           data = { status: "verified", reason: "本机版本与已适配来源一致", gameVersion: "7.3", editorVersion: "7.3", expectedGameVersion: "7.3", expectedEditorVersion: "7.3", editorDllMd5: "mock", expectedEditorDllMd5: "mock", sourceSha256: "mock", expectedSourceSha256: "mock", inputFiles: 4175 };
@@ -409,11 +491,8 @@
             (m.params.offset || 0) + (m.params.limit || 50),
           );
           break;
-        case "workspace.create":
-          data = { levelPath: "C:/Sandbox/副本.gil" };
-          break;
         case "pick_path":
-          data = { paths: ["C:/Sandbox/baseline"] };
+          data = { paths: [arg.kind === "gil" ? first.sourcePath : "C:/Project/output"] };
           break;
         default:
           data = { message: "模拟操作完成" };
@@ -423,7 +502,7 @@
           ...base,
           type: "result",
           requestId: m.requestId,
-          result: m.method === "pick_path" ? data : { status: "ok", data },
+          result: m.method === "pick_path" ? data : { status: "ok", data, session: selected?.session, revision:state?.revision },
         },
         "*",
       );

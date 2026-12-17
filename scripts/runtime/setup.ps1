@@ -7,6 +7,22 @@ function Test-Data([string]$exe,[string]$directory){
  $start=[Diagnostics.ProcessStartInfo]::new();$start.FileName=$exe;$start.Arguments='validate-supported "'+$directory+'"';$start.UseShellExecute=$false;$start.CreateNoWindow=$true;$start.RedirectStandardOutput=$true;$start.RedirectStandardError=$true
  $process=[Diagnostics.Process]::Start($start);try{$output=$process.StandardOutput.ReadToEndAsync();$errors=$process.StandardError.ReadToEndAsync();$process.WaitForExit();return $process.ExitCode -eq 0}finally{$process.Dispose()}
 }
+# CLI commands validate against their embedded supported profile, including index hashes.
+function Get-VerifiedJson([string]$exe,[string]$command,[string]$path){
+ $start=[Diagnostics.ProcessStartInfo]::new();$start.FileName=$exe;$start.Arguments=$command+' "'+$path+'"';$start.UseShellExecute=$false;$start.CreateNoWindow=$true;$start.RedirectStandardOutput=$true;$start.RedirectStandardError=$true
+ $process=[Diagnostics.Process]::Start($start)
+ try{$output=$process.StandardOutput.ReadToEndAsync();$errors=$process.StandardError.ReadToEndAsync();$process.WaitForExit();if($process.ExitCode -ne 0){throw "版本资料校验失败：$command"};return ($output.Result|ConvertFrom-Json)}finally{$process.Dispose()}
+}
+function Assert-NoLinks([string]$path){
+ $full=[IO.Path]::GetFullPath($path);$root=[IO.Path]::GetPathRoot($full);$part=$root
+ foreach($segment in $full.Substring($root.Length).Split('\')){if(!$segment){continue};$part=Join-Path $part $segment;if(!(Test-Path -LiteralPath $part)){throw "资料路径不存在：$part"};if((Get-Item -LiteralPath $part -Force).Attributes -band [IO.FileAttributes]::ReparsePoint){throw "资料路径不能经过链接：$part"}}
+}
+function Test-BundleIndexes([string]$audio,[string]$visual,[string]$version){
+ Assert-NoLinks $audio;Assert-NoLinks $visual
+ if(!(Test-Path -LiteralPath $audio -PathType Leaf) -or !(Test-Path -LiteralPath $visual -PathType Leaf)){throw '整套版本资料缺少音频或视觉索引。'}
+ $a=Get-VerifiedJson $validator 'query-audio' $audio;$v=Get-VerifiedJson $validator 'query-visual' $visual
+ if($a.version -cne $version -or $v.version -cne $version){throw '版本资料的索引和数据包版本不一致。'}
+}
 function Get-Md5([string]$file){$hash=[Security.Cryptography.MD5]::Create();try{$stream=[IO.File]::OpenRead($file);try{return [BitConverter]::ToString($hash.ComputeHash($stream)).Replace('-','').ToLowerInvariant()}finally{$stream.Dispose()}}finally{$hash.Dispose()}}
 $game=(Get-Item -LiteralPath $GameRoot).FullName
 $sandboxHome=[IO.Path]::GetFullPath($HomeRoot)
@@ -15,12 +31,31 @@ $homeFull=[IO.Path]::GetFullPath($sandboxHome).TrimEnd('\')
 if($homeFull.Equals($gameFull,[StringComparison]::OrdinalIgnoreCase) -or $homeFull.StartsWith($gameFull+'\',[StringComparison]::OrdinalIgnoreCase) -or $gameFull.StartsWith($homeFull+'\',[StringComparison]::OrdinalIgnoreCase)){throw '沙箱目录不能是游戏安装目录、其子目录或父目录。'}
 $part=[IO.Path]::GetPathRoot($homeFull)
 foreach($segment in $homeFull.Substring($part.Length).Split('\')){if(!$segment){continue};$part=Join-Path $part $segment;if(Test-Path -LiteralPath $part){if((Get-Item -LiteralPath $part -Force).Attributes -band [IO.FileAttributes]::ReparsePoint){throw '沙箱目录不能经过链接或重解析点。'}}}
-if($DataPack){$dataSource=(Get-Item -LiteralPath $DataPack).FullName;$validator=Join-Path $PSScriptRoot 'Miliastra.Data.Cli.exe';if(!(Test-Path -LiteralPath $validator -PathType Leaf)){throw '缺少数据包校验程序。'};if(!(Test-Data $validator $dataSource)){throw '数据包校验失败，未更改现有数据。'}}
+$bundleRoot=$null
+if($DataPack){
+ $dataSource=(Get-Item -LiteralPath $DataPack -Force).FullName
+ Assert-NoLinks $dataSource
+ if(!(Test-Path -LiteralPath $dataSource -PathType Container)){throw '数据包路径必须是目录。'}
+ $validator=Join-Path $PSScriptRoot 'Miliastra.Data.Cli.exe'
+ if(!(Test-Path -LiteralPath $validator -PathType Leaf)){throw '缺少数据包校验程序。'}
+ # A bundle is all-or-nothing, even when only one expected member exists.
+ if(@('pack','audio-bindings.json','visual-bindings.json','report.json') | Where-Object {Test-Path -LiteralPath (Join-Path $dataSource $_)}){
+  $bundleRoot=$dataSource;$dataSource=Join-Path $bundleRoot 'pack'
+  Assert-NoLinks $dataSource
+  if(!(Test-Path -LiteralPath $dataSource -PathType Container)){throw '整套版本资料缺少 pack 目录。'}
+ }
+ if(!(Test-Data $validator $dataSource)){throw '数据包校验失败，未更改现有数据。'}
+}
 $source=Join-Path $game 'BeyondAssets\BeyondAssistEditor'
 $manifest=Join-Path $game 'beyond_pkg_version'
 $profilePath=Join-Path $PSScriptRoot 'canvas\editor-profile.json'
 foreach($item in @($source,$manifest,$profilePath)){if(!(Test-Path -LiteralPath $item)){throw "缺少必需文件：$item"}}
 $profile=Get-Content -LiteralPath $profilePath -Raw -Encoding UTF8|ConvertFrom-Json
+if($bundleRoot){
+ $bundlePack=Get-VerifiedJson $validator 'validate-supported' $dataSource
+ if($bundlePack.version -cne $profile.dataVersion -or $bundlePack.packSha256 -cne $profile.dataPackSha256){throw '整套版本资料的数据包与当前版本不匹配。'}
+ Test-BundleIndexes (Join-Path $bundleRoot 'audio-bindings.json') (Join-Path $bundleRoot 'visual-bindings.json') $bundlePack.version
+}
 $version=Get-Content -LiteralPath (Join-Path $game 'config.ini') -Encoding UTF8|Where-Object {$_ -match '^\s*wpf_version\s*='}|Select-Object -First 1
 if (!$version -or ('CN '+($version -split '=',2)[1].Trim()) -ne $profile.testedVersion) {throw "千星沙箱版本与扩展不匹配：$version；需要 $($profile.testedVersion)"}
 $prefix='BeyondAssets/BeyondAssistEditor/'
@@ -42,7 +77,11 @@ $target=Join-Path $sandboxHome 'editor'
 $dataRoot=Join-Path $sandboxHome 'data'
 $current=Join-Path $dataRoot 'current'
 $pathFile=Join-Path $sandboxHome 'game-path.txt'
-foreach($guard in @($target,$dataRoot,$current,$pathFile)){if(Test-Path -LiteralPath $guard){if((Get-Item -LiteralPath $guard -Force).Attributes -band [IO.FileAttributes]::ReparsePoint){throw "目标不能是链接：$guard"}}}
+$audioTarget=Join-Path $sandboxHome 'audio-bindings.json'
+$visualTarget=Join-Path $sandboxHome 'visual-bindings.json'
+$guards=@($target,$dataRoot,$current,$pathFile)
+if($bundleRoot){$guards+=@($audioTarget,$visualTarget)}
+foreach($guard in $guards){if(Test-Path -LiteralPath $guard){if((Get-Item -LiteralPath $guard -Force).Attributes -band [IO.FileAttributes]::ReparsePoint){throw "目标不能是链接：$guard"}}}
 $validator=Join-Path $PSScriptRoot 'Miliastra.Data.Cli.exe'
 $effectiveData=$null
 if($DataPack){$effectiveData=$dataSource}elseif(Test-Path -LiteralPath $current){$effectiveData=$current}
@@ -57,6 +96,14 @@ $editorStage=Join-Path $stageRoot 'editor'
 $dataStage=Join-Path $stageRoot 'data'
 $nodeStage=Join-Path $stageRoot 'node_defs.json'
 $pathStage=Join-Path $stageRoot 'game-path.txt'
+$audioStage=Join-Path $stageRoot 'audio-bindings.json'
+$visualStage=Join-Path $stageRoot 'visual-bindings.json'
+if($bundleRoot){
+ Copy-Item -LiteralPath (Join-Path $bundleRoot 'audio-bindings.json') -Destination $audioStage
+ Copy-Item -LiteralPath (Join-Path $bundleRoot 'visual-bindings.json') -Destination $visualStage
+ # Validate the actual bytes to be installed, not only the input files.
+ Test-BundleIndexes $audioStage $visualStage $bundlePack.version
+}
 $replaceEditor=!(Test-Tree $target)
 if($replaceEditor){
  [IO.Directory]::CreateDirectory($editorStage)|Out-Null
@@ -108,6 +155,10 @@ if($effectiveData){
   if(!(Test-Data $validator $dataStage) -or !(Test-Path -LiteralPath (Join-Path $dataStage 'source-record.json') -PathType Leaf)){
    throw '绑定后的数据包校验失败，未更改现有数据。'
   }
+  if($bundleRoot){
+   $stagedPack=Get-VerifiedJson $validator 'validate-supported' $dataStage
+   if($stagedPack.version -cne $bundlePack.version -or $stagedPack.packSha256 -cne $bundlePack.packSha256){throw '绑定后的数据包与整套版本资料不一致，未更改现有数据。'}
+  }
   $replaceData=$true
   $effectiveData=$dataStage
  }
@@ -140,6 +191,7 @@ try{
  if($replaceData){[IO.Directory]::CreateDirectory($dataRoot)|Out-Null;Switch-Item $dataStage $current 'data'}
  if($replaceNode){[IO.Directory]::CreateDirectory($nodeDirectory)|Out-Null;Switch-Item $nodeStage $nodeTarget 'node'}
  if($replacePath){Switch-Item $pathStage $pathFile 'path'}
+ if($bundleRoot){Switch-Item $audioStage $audioTarget 'audio';Switch-Item $visualStage $visualTarget 'visual'}
 }catch{
  $failure=$_
  $rollbackErrors=New-Object System.Collections.ArrayList

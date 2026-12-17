@@ -4,6 +4,7 @@ using System.Text.Json.Nodes;
 using Sandbox.Application;
 
 await DataQueryTests.Check();
+await WorkspaceTests.Check();
 string name = "WlaSandbox-" + Guid.NewGuid().ToString("N");
 async Task Server()
 {

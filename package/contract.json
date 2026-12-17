@@ -59,6 +59,11 @@
           "levelPath": {
             "type": "string",
             "maxLength": 32768
+          },
+          "luaPath": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 32768
           }
         },
         "required": [
@@ -211,6 +216,14 @@
           "session": {
             "type": "string",
             "maxLength": 32768
+          },
+          "includeCompound": {
+            "type": "boolean"
+          },
+          "expectedRevision": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
           }
         },
         "required": [
@@ -292,6 +305,21 @@
           "session": {
             "type": "string",
             "maxLength": 32768
+          },
+          "label": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "expectedRevision": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "requestId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
           }
         },
         "required": [
@@ -448,13 +476,19 @@
         "properties": {
           "session": {
             "type": "string",
+            "minLength": 1,
             "maxLength": 128
           },
           "operation": {
             "type": "string",
             "enum": [
               "ui.open",
-              "ui.locate"
+              "ui.locate",
+              "graph.save",
+              "graph.export",
+              "graph.layout",
+              "graph.undo",
+              "graph.redo"
             ]
           },
           "arguments": {
@@ -462,24 +496,29 @@
             "properties": {
               "family": {
                 "type": "string",
+                "minLength": 1,
                 "maxLength": 128
               },
               "id": {
                 "type": "string",
+                "minLength": 1,
                 "maxLength": 128
               },
               "nodeId": {
                 "type": "string",
+                "minLength": 1,
                 "maxLength": 128
               },
               "compound": {
                 "type": "boolean"
+              },
+              "destination": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 32768
               }
             },
-            "required": [
-              "family",
-              "id"
-            ],
+            "required": [],
             "additionalProperties": false
           },
           "requestId": {
@@ -500,7 +539,118 @@
           "requestId",
           "expectedRevision"
         ],
-        "additionalProperties": false
+        "additionalProperties": false,
+        "oneOf": [
+          {
+            "properties": {
+              "operation": {
+                "enum": [
+                  "ui.open",
+                  "ui.locate"
+                ]
+              },
+              "arguments": {
+                "type": "object",
+                "properties": {
+                  "family": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 128
+                  },
+                  "id": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 128
+                  },
+                  "compound": {
+                    "type": "boolean"
+                  },
+                  "nodeId": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 128
+                  }
+                },
+                "required": [
+                  "family",
+                  "id"
+                ],
+                "additionalProperties": false
+              }
+            }
+          },
+          {
+            "properties": {
+              "operation": {
+                "const": "graph.export"
+              },
+              "arguments": {
+                "type": "object",
+                "properties": {
+                  "family": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 128
+                  },
+                  "id": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 128
+                  },
+                  "compound": {
+                    "type": "boolean"
+                  },
+                  "destination": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 32768
+                  }
+                },
+                "required": [
+                  "family",
+                  "id",
+                  "destination"
+                ],
+                "additionalProperties": false
+              }
+            }
+          },
+          {
+            "properties": {
+              "operation": {
+                "enum": [
+                  "graph.save",
+                  "graph.layout",
+                  "graph.undo",
+                  "graph.redo"
+                ]
+              },
+              "arguments": {
+                "type": "object",
+                "properties": {
+                  "family": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 128
+                  },
+                  "id": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 128
+                  },
+                  "compound": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "family",
+                  "id"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        ]
       },
       "result": {
         "type": "object"
@@ -677,16 +827,43 @@
       "params": {
         "type": "object",
         "properties": {
-          "type": { "type": "string", "enum": ["icon", "effect", "object", "image", "ui_effect"] },
-          "query": { "type": "string", "maxLength": 128 },
-          "offset": { "type": "integer", "minimum": 0, "maximum": 2147483647, "default": 0 },
-          "limit": { "type": "integer", "minimum": 1, "maximum": 100, "default": 20 },
-          "verify": { "type": "boolean", "default": false }
+          "type": {
+            "type": "string",
+            "enum": [
+              "icon",
+              "effect",
+              "object",
+              "image",
+              "ui_effect"
+            ]
+          },
+          "query": {
+            "type": "string",
+            "maxLength": 128
+          },
+          "offset": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 2147483647,
+            "default": 0
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "default": 20
+          },
+          "verify": {
+            "type": "boolean",
+            "default": false
+          }
         },
         "required": [],
         "additionalProperties": false
       },
-      "result": { "type": "object" },
+      "result": {
+        "type": "object"
+      },
       "timeoutMs": null,
       "localOnly": true
     },
@@ -727,6 +904,365 @@
           }
         },
         "required": [],
+        "additionalProperties": false
+      },
+      "result": {
+        "type": "object"
+      },
+      "timeoutMs": null,
+      "localOnly": true
+    },
+    "workspace.list": {
+      "params": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": false
+      },
+      "result": {
+        "type": "object"
+      },
+      "timeoutMs": null,
+      "localOnly": true
+    },
+    "workspace.export": {
+      "params": {
+        "type": "object",
+        "properties": {
+          "levelPath": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 32768
+          },
+          "destination": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 32768
+          },
+          "expectedRevision": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          }
+        },
+        "required": [
+          "levelPath",
+          "destination",
+          "expectedRevision"
+        ],
+        "additionalProperties": false
+      },
+      "result": {
+        "type": "object"
+      },
+      "timeoutMs": null,
+      "localOnly": true
+    },
+    "graph.get": {
+      "params": {
+        "type": "object",
+        "properties": {
+          "session": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "family": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "expectedRevision": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          }
+        },
+        "required": [
+          "session",
+          "family",
+          "id"
+        ],
+        "additionalProperties": false
+      },
+      "result": {
+        "type": "object"
+      },
+      "timeoutMs": null,
+      "localOnly": true
+    },
+    "signal.list": {
+      "params": {
+        "type": "object",
+        "properties": {
+          "session": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "expectedRevision": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          }
+        },
+        "required": [
+          "session"
+        ],
+        "additionalProperties": false
+      },
+      "result": {
+        "type": "object"
+      },
+      "timeoutMs": null,
+      "localOnly": true
+    },
+    "signal.references": {
+      "params": {
+        "type": "object",
+        "properties": {
+          "session": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "expectedRevision": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          }
+        },
+        "required": [
+          "session",
+          "name"
+        ],
+        "additionalProperties": false
+      },
+      "result": {
+        "type": "object"
+      },
+      "timeoutMs": null,
+      "localOnly": true
+    },
+    "resource.list": {
+      "params": {
+        "type": "object",
+        "properties": {
+          "session": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "expectedRevision": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          }
+        },
+        "required": [
+          "session"
+        ],
+        "additionalProperties": false
+      },
+      "result": {
+        "type": "object"
+      },
+      "timeoutMs": null,
+      "localOnly": true
+    },
+    "resource.references": {
+      "params": {
+        "type": "object",
+        "properties": {
+          "session": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "key": {
+            "type": "object",
+            "properties": {
+              "domain": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 128
+              },
+              "kind": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 128
+              },
+              "subtype": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 128
+              },
+              "id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 128
+              }
+            },
+            "required": [
+              "domain",
+              "kind",
+              "subtype",
+              "id"
+            ],
+            "additionalProperties": false
+          },
+          "direction": {
+            "type": "string",
+            "enum": [
+              "both",
+              "incoming",
+              "outgoing"
+            ]
+          },
+          "expectedRevision": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          }
+        },
+        "required": [
+          "session",
+          "key"
+        ],
+        "additionalProperties": false
+      },
+      "result": {
+        "type": "object"
+      },
+      "timeoutMs": null,
+      "localOnly": true
+    },
+    "editor.transaction": {
+      "params": {
+        "type": "object",
+        "properties": {
+          "session": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "changes": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 1,
+            "items": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "operation": {
+                      "const": "graph.create"
+                    },
+                    "arguments": {
+                      "type": "object",
+                      "properties": {
+                        "family": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 128
+                        },
+                        "name": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 128
+                        },
+                        "folderId": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 128
+                        }
+                      },
+                      "required": [
+                        "family",
+                        "name"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "operation",
+                    "arguments"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "operation": {
+                      "const": "graph.rename"
+                    },
+                    "arguments": {
+                      "type": "object",
+                      "properties": {
+                        "family": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 128
+                        },
+                        "name": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 128
+                        },
+                        "id": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 128
+                        }
+                      },
+                      "required": [
+                        "family",
+                        "name",
+                        "id"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "operation",
+                    "arguments"
+                  ],
+                  "additionalProperties": false
+                }
+              ]
+            }
+          },
+          "preview": {
+            "type": "boolean"
+          },
+          "requestId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "expectedRevision": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          }
+        },
+        "required": [
+          "session",
+          "changes",
+          "preview",
+          "requestId",
+          "expectedRevision"
+        ],
         "additionalProperties": false
       },
       "result": {

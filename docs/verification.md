@@ -92,7 +92,7 @@ dotnet run --project tests/Data/Data.Tests.csproj -- --sources
 
 ```powershell
 $id = 'wla_miliastra_sandbox'
-& $cli --data-dir $testRoot plugins install "$PWD/target/$id-0.2.1-windows-x86_64.wplug" --yes
+& $cli --data-dir $testRoot plugins install "$PWD/target/$id-0.2.5-windows-x86_64.wplug" --yes
 & $cli --data-dir $testRoot plugins enable $id --yes
 $settings = @{gamePath=$gameRoot; dataPack=$pack} | ConvertTo-Json -Compress
 & $cli --data-dir $testRoot plugins call $id environment.setup --input-json $settings --yes --timeout-ms 900000
@@ -100,6 +100,19 @@ $settings = @{gamePath=$gameRoot; dataPack=$pack} | ConvertTo-Json -Compress
 ```
 
 核对返回的 `editorReady`、`dataReady` 和安装目录。通过 `./tests/Integration/Invoke-PluginChecks.ps1 -Cli $cli -DataRoot $testRoot -Source $source` 检查部署后的真实插件调用。使用已知包含节点的样本时，可追加 `-Canvas -Family $family -GraphId $graphId -NodeId $nodeId` 验证 WLA 打开和定位。用桌面入口建立关卡副本，依次检查会话、图列表、备份选择、恢复预演和素材查询。只在副本上测试写入。停用和重启后复核原有数据。
+
+### 验证桌面工作台
+
+在隔离安装中用已有实体图文件夹 1 的样本跑以下检查。`-LuaPath` 可以省略，此时读取关卡同级的 `external_lua_file`。传入 `-Workbench` 会在新副本中预演、新建和改名，校验备份、信号与资源引用、单图 JSON/GIA、整份导出与还原。另传 `-Canvas` 以及图族、图和节点编号可测试真实画布保存与 PNG 导出。
+
+```powershell
+./tests/Integration/Invoke-PluginChecks.ps1 -Cli $cli -DataRoot $testRoot -Source $source -LuaPath $luaRoot -Workbench
+```
+
+0.2.5 本地验收覆盖以下情形。
+
+- 从完整资料目录部署到全新位置，缺索引和错误索引均被拒绝。在隔离目录锁定最后切换的图像索引，确认先前切换的文件恢复。再单独导入运行包并复用现有包，两份索引内容保持一致。
+- 使用独立 Lua 的样本经 WLA 查询到 8 个信号和 3,461 条资源。导出后核对 GIL 与 36 个 Lua 文件，恢复后复核基底。另用原生命令行测试创建 16 个节点，检查定位、保存、PNG 与重新打开后的还原。
 
 ## 7.3 覆盖范围
 
