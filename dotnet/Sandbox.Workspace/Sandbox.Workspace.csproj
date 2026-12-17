@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="NativeSession" />
+    <InternalsVisibleTo Include="Sandbox.Diagnostics" />
+    <InternalsVisibleTo Include="Data.Tests" />
+    <ProjectReference Include="../../libs/Miliastra.Data/Miliastra.Data.csproj" />
+    <ProjectReference Include="../../libs/Miliastra.Formats/Miliastra.Formats.csproj" />
+    <ProjectReference Include="../../libs/Miliastra.Domain/Miliastra.Domain.csproj" />
+  </ItemGroup>
+</Project>

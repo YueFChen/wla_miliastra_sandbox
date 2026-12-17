@@ -1,0 +1,48 @@
+{
+  "manifestVersion": 3,
+  "id": "wla_miliastra_sandbox",
+  "name": "千星沙箱",
+  "version": "0.1.0",
+  "description": "千星沙箱关卡工作台",
+  "icon": "blocks",
+  "hostCompatibility": {
+    "minCoreVersion": "0.2.0",
+    "maxCoreVersionExclusive": "0.3.0",
+    "protocol": {
+      "minVersion": "1.0.0",
+      "maxVersionExclusive": "2.0.0"
+    }
+  },
+  "platform": {
+    "os": "windows",
+    "architecture": "x86_64",
+    "abi": "msvc"
+  },
+  "ui": {
+    "entry": "ui/index.html",
+    "bridgeCompatibility": {
+      "minVersion": "1.0.0",
+      "maxVersionExclusive": "2.0.0"
+    },
+    "integrations": [
+      "theme.followHost"
+    ],
+    "contributions": [
+      {
+        "id": "main",
+        "kind": "activity",
+        "title": "千星沙箱",
+        "icon": "blocks",
+        "defaultOrder": 500
+      }
+    ]
+  },
+  "backend": {
+    "entry": "backend/wla-miliastra-sandbox.exe",
+    "transport": "stdio-ndjson-v1",
+    "supportsServiceContext": true,
+    "activation": "on_demand"
+  },
+  "contract": "contract.json",
+  "author": "YueFChen"
+}

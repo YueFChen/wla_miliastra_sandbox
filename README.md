@@ -49,4 +49,4 @@ pnpm install --frozen-lockfile
 
 通用知识检索由知识库插件提供。Lua 模拟运行交给独立模拟器。暂不依赖独立资源插件。
 
-参阅 [模块与依赖](docs/architecture.md)、[版本数据](docs/data.md) 和 [回归测试](docs/verification.md)。
+参阅 [模块与依赖](docs/architecture.md)、[版本数据](docs/data.md)、[MCP 操作](docs/mcp.md) 和 [回归测试](docs/verification.md)。

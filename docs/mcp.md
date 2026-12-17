@@ -1,0 +1,45 @@
+# 千星沙箱 MCP
+
+`Miliastra.Bridge.exe` 默认用标准输入输出承载 MCP JSON-RPC。默认仅接受 `WLA_SANDBOX_HOME/workspaces` 中的工作副本；`--workspace-root <绝对路径>` 可改用已有的 `.miliastra` 副本根。每个关卡必须是根目录下一级 `<数字编号>-.../<编号>.gil`，带 `stage.json` 和匹配的 `levelId`；拒绝文件硬链接与目录重解析点。使用原工作区的 `tools/miliastra/stage.py`，或通过 WLA 创建包含 GIL、注释、日志配置及外部 Lua 的副本。
+
+默认只公开离线工具。启动时显式加入 `--online` 才公开在线工具；在线保存是向游戏发送保存请求，不能把回执当作游戏已落盘。`--call` 是 WLA 可信本机接口，不受 MCP 副本目录限制，逐行输入单个 `{method,params}` 并返回标准 `status` 对象；不要将其作为不可信客户端入口。
+
+可选 `--http --port 8765` 提供回环地址 `http://127.0.0.1:8765/mcp` 的无状态 Streamable HTTP POST。启动前必须设置至少 32 字符的 `WLA_MCP_TOKEN`，客户端使用 `Authorization: Bearer <token>`。服务拒绝 Origin 请求、非回环或非预期 Host、非 JSON 和大于 1 MiB 的请求；不提供 GET 事件流。令牌应单独保管，不写入仓库。默认 stdio 无需令牌。
+
+## 工具
+
+所有需要 `session` 的离线工具先通过 `session.open` 获取会话；重启后重新查询。`session.open` 的 `levelPath` 为绝对副本路径，`openWpf` 默认 false。`session.list`、`session.attach`、`session.close` 分别发现、附着和关闭会话。无窗口宿主空闲后可能退出，重新打开即可；连接 WPF 的宿主跟随窗口生命周期。
+
+- `editor.operations` 列出当前桥接支持的操作名称。
+- `graph.list` 默认列普通图，`includeCompound=true` 包含复合图；`graph.get` 传 `family`、`id`。
+- `signal.list` 列信号，`signal.references` 传 `name`，查普通和复合图的角色节点引用。
+- `resource.list` 列原生资源记录；`resource.references` 传 `key={domain,kind,subtype,id}`，可选 `direction`。目前索引文档依赖及 PlayerBP 挂载，不覆盖全部引用类型。
+- `validation.run`、`backup.list`、`backup.get`、`backup.create` 操作当前副本；`backup.get` 传 `id`。`backup.restore` 要求 `id`、`preview`、`expectedRevision`、`requestId`。预演返回 `candidateRevision`、`scope` 和 `committed=false`。
+- `assets.search` 可按 `type`、`query` 搜索版本数据和[可选本机清单](data.md#接入已有素材清单)，`limit` 为 1–1000。按 `source`、`localOnly` 和 `localTags` 区分来源。`hasPreview` 表示目录声明了预览。响应只含元数据和清单告警，不返回媒体文件。
+- `editor.invoke` 传 `operation`、`arguments`；写操作需顶层 `expectedRevision` 和唯一 `requestId`。`editor.transaction` 接受 `changes` 数组、`expectedRevision`、`requestId` 和可选 `preview`，事务由宿主原子处理。
+- `online.sessions` 和 `online.invoke` 只在 `--online` 下出现。后者要求 `pid`、`session` token、`operation`、可选 `arguments`。支持 `get`、`set`、`ui.open`、`ui.locate`、`validation.open/get/refresh/jump/close`、`graph.layout/undo/redo/comment.list/comment.create/comment.update/comment.delete/export/save`。
+
+## 操作示例
+
+以 `tools/call` 调用 `session.open`，其 `arguments` 可为 `{"levelPath":"C:\\work\\.miliastra\\123-copy\\123.gil","openWpf":false}`。取返回的 `data.session` 和 `revision`；之后调用 `graph.list`，参数 `{"session":"<会话>"}`。
+
+预演图重命名：`editor.transaction` 参数为 `{"session":"<会话>","expectedRevision":"<SHA256>","requestId":"<唯一ID>","preview":true,"changes":[{"operation":"graph.rename","arguments":{"family":"20004","id":"1073741827","name":"新名称"}}]}`。确认后使用新的请求 ID、当前修订和 `preview=false` 提交。过期修订返回冲突，先重新读取；同请求 ID 的不同参数不可复用。
+
+画布定位通过 `editor.invoke` 的 `operation="ui.locate"`、`arguments={"family":"20000","id":"...","nodeId":"..."}`；画布整理和保存使用 `graph.layout`、`graph.save`。这些操作需要已连接的 WPF。保存后检查返回修订及保存结果。
+
+`editor.invoke` 支持节点、引脚、连线、变量、文件夹、资源移动、脚本正文、挂载、图注、校验和 UI 操作；完整名称见 `editor.operations`。`graph.export` 的 `arguments` 包含 `family`、`id` 和绝对 `destination`，后缀为 JSON、GIA 或 PNG；MCP 目标必须在本副本目录，不能覆盖已有文件。PNG 需要 WPF。`asset.import` 的 `arguments.packagePath` 必须指向本副本目录内的 GIA；导入需修订和请求 ID。`script.path` 和未列入白名单的原始宿主动作不通过 MCP 暴露。
+
+可用操作按域列举如下；节点图、节点、资源编号均使用十进制字符串。写操作的完整参数由各自业务决定，无法识别或缺少参数时宿主返回错误。
+
+| 域 | 操作 |
+|---|---|
+| 图 | `graph.get/create/rename/delete/replace/export/layout/undo/redo/save`，`graph.comment.list/create/update/delete` |
+| 节点和连接 | `node.move/add/instantiate/replace/remove`，`pin.set/reset`，`edge.connect/disconnect`，`variable.add/replace/remove` |
+| 目录和资源 | `folder.create/rename/move/delete`，`resource.move/replace/list/references`，`mount.set/apply`，`asset.import` |
+| 信号和脚本 | `signal.list/references/apply`，`script.create/rename/write/delete` |
+| 备份和校验 | `backup.list/get/create/restore`，`validation.run/open/get/refresh/jump/close` |
+| 编辑器 | `ui.window/focus/selection/select/expand/collapse/open/locate`，`ui.canvas.get/select` |
+
+会话、修订和备份只描述离线编辑状态；离线检查不能替代游戏试玩、服务器执行或在线保存验证。目录和链接检查会拒绝已存在的越界与链接，但同一 Windows 用户恶意并发替换文件的情况不构成完整系统级隔离。
+
+素材检索可选读取 `WLA_SANDBOX_HOME/asset-sources.json`，其顶层仅配置 `image`、`sfx`、`music` 对应的本机绝对目录。调用者不能通过 MCP 参数指定搜索根；无配置时仍使用官方数据包。无效配置在结果的 warnings 中报告，不中断官方数据检索。预览文件路径是本机参考，不是千星客户端图片资源 ID。

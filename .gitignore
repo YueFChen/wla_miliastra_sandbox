@@ -1,49 +1,45 @@
-# Build outputs
-bin/
-obj/
-__pycache__/
-*.py[cod]
-*.dll
+# Native build and authoring outputs
+**/bin/
+**/obj/
+target/
+artifacts/
+node_modules/
+**/dist/
+.pnpm-store/
+*.tsbuildinfo
 *.pdb
 *.exe
-# Local runtime, editor, logs and generated data
-编辑器/
-运行环境/
-/运行日志/
-示例/
-文件清单.json
-*.comments.json
-*.gil
-*.gia
-TCP平台/版本备份/
-TCP平台/本体原生代码-7.2/
-TCP平台/读写验证-r3/
-编辑器-部署中/
-编辑器-待更新-*
-# Extracted game catalogs（默认不发布，见下方随仓库例外）
+*.dll
+!dotnet/Sandbox.Session/LuaCompiler/BeyondLuaSyntax.dll
+*.wplug
+__pycache__/
+*.py[cod]
+.vs/
+*.user
+
+# A game installation, private data packs and test samples belong outside the repository.
+/editor/
+/runtime/
+/data/
+/workspaces/
+/logs/
 *.pb
 *.tsv
-EntityCatalog.tsv
-# Local media cache and temporary files
-media/
-*.tmp
+node_defs.json
+*.gil
+*.gia
+*.gir
+*.comments.json
 *.log
-# Secrets
-.env
+*.tmp
+*.bak
+*.wav
+*.wem
+*.zip
 *.secret
 *.pfx
-# OS
+*.pem
+.env
+.env.*
 .DS_Store
 Thumbs.db
-
-# 随仓库发布的运行数据：新设备部署后无需再手工准备（游戏导出内容，随本项目分发）
-!TCP平台/原生路径还原-CSharp/BaseCatalog.pb
-!TCP平台/原生路径还原-CSharp/OfficialObjects.pb
-!TCP平台/原生路径还原-CSharp/EntityCatalog.tsv
-!TCP平台/原生路径还原-CSharp/LuaCompiler/BeyondLuaSyntax.dll
-!数据/编辑器补充/node_defs.json
-
-# 本机 MCP 会话缓存与知识库生成的运行记录
-/数据/blobs/
-/数据/在线注释/
-运行日志/

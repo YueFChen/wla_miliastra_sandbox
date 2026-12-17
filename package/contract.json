@@ -1,0 +1,521 @@
+{
+  "schemaVersion": 1,
+  "methods": {
+    "environment.get": {
+      "params": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": false
+      },
+      "result": {
+        "type": [
+          "object",
+          "array",
+          "string",
+          "number",
+          "boolean",
+          "null"
+        ]
+      },
+      "timeoutMs": null,
+      "localOnly": true
+    },
+    "environment.setup": {
+      "params": {
+        "type": "object",
+        "properties": {
+          "gamePath": {
+            "type": "string",
+            "maxLength": 32768
+          },
+          "dataPack": {
+            "type": "string",
+            "maxLength": 32768
+          }
+        },
+        "required": [
+          "gamePath"
+        ],
+        "additionalProperties": false
+      },
+      "result": {
+        "type": [
+          "object",
+          "array",
+          "string",
+          "number",
+          "boolean",
+          "null"
+        ]
+      },
+      "timeoutMs": null,
+      "localOnly": true
+    },
+    "workspace.create": {
+      "params": {
+        "type": "object",
+        "properties": {
+          "levelPath": {
+            "type": "string",
+            "maxLength": 32768
+          }
+        },
+        "required": [
+          "levelPath"
+        ],
+        "additionalProperties": false
+      },
+      "result": {
+        "type": [
+          "object",
+          "array",
+          "string",
+          "number",
+          "boolean",
+          "null"
+        ]
+      },
+      "timeoutMs": null,
+      "localOnly": true
+    },
+    "session.list": {
+      "params": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": false
+      },
+      "result": {
+        "type": [
+          "object",
+          "array",
+          "string",
+          "number",
+          "boolean",
+          "null"
+        ]
+      },
+      "timeoutMs": null,
+      "localOnly": true
+    },
+    "session.open": {
+      "params": {
+        "type": "object",
+        "properties": {
+          "levelPath": {
+            "type": "string",
+            "maxLength": 32768
+          },
+          "openWpf": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "levelPath",
+          "openWpf"
+        ],
+        "additionalProperties": false
+      },
+      "result": {
+        "type": [
+          "object",
+          "array",
+          "string",
+          "number",
+          "boolean",
+          "null"
+        ]
+      },
+      "timeoutMs": null,
+      "localOnly": true
+    },
+    "session.attach": {
+      "params": {
+        "type": "object",
+        "properties": {
+          "session": {
+            "type": "string",
+            "maxLength": 32768
+          }
+        },
+        "required": [
+          "session"
+        ],
+        "additionalProperties": false
+      },
+      "result": {
+        "type": [
+          "object",
+          "array",
+          "string",
+          "number",
+          "boolean",
+          "null"
+        ]
+      },
+      "timeoutMs": null,
+      "localOnly": true
+    },
+    "session.close": {
+      "params": {
+        "type": "object",
+        "properties": {
+          "session": {
+            "type": "string",
+            "maxLength": 32768
+          }
+        },
+        "required": [
+          "session"
+        ],
+        "additionalProperties": false
+      },
+      "result": {
+        "type": [
+          "object",
+          "array",
+          "string",
+          "number",
+          "boolean",
+          "null"
+        ]
+      },
+      "timeoutMs": null,
+      "localOnly": true
+    },
+    "online.start": {
+      "params": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": false
+      },
+      "result": {
+        "type": [
+          "object",
+          "array",
+          "string",
+          "number",
+          "boolean",
+          "null"
+        ]
+      },
+      "timeoutMs": null,
+      "localOnly": true
+    },
+    "graph.list": {
+      "params": {
+        "type": "object",
+        "properties": {
+          "session": {
+            "type": "string",
+            "maxLength": 32768
+          }
+        },
+        "required": [
+          "session"
+        ],
+        "additionalProperties": false
+      },
+      "result": {
+        "type": [
+          "object",
+          "array",
+          "string",
+          "number",
+          "boolean",
+          "null"
+        ]
+      },
+      "timeoutMs": null,
+      "localOnly": true
+    },
+    "validation.run": {
+      "params": {
+        "type": "object",
+        "properties": {
+          "session": {
+            "type": "string",
+            "maxLength": 32768
+          }
+        },
+        "required": [
+          "session"
+        ],
+        "additionalProperties": false
+      },
+      "result": {
+        "type": [
+          "object",
+          "array",
+          "string",
+          "number",
+          "boolean",
+          "null"
+        ]
+      },
+      "timeoutMs": null,
+      "localOnly": true
+    },
+    "backup.list": {
+      "params": {
+        "type": "object",
+        "properties": {
+          "session": {
+            "type": "string",
+            "maxLength": 32768
+          }
+        },
+        "required": [
+          "session"
+        ],
+        "additionalProperties": false
+      },
+      "result": {
+        "type": [
+          "object",
+          "array",
+          "string",
+          "number",
+          "boolean",
+          "null"
+        ]
+      },
+      "timeoutMs": null,
+      "localOnly": true
+    },
+    "backup.create": {
+      "params": {
+        "type": "object",
+        "properties": {
+          "session": {
+            "type": "string",
+            "maxLength": 32768
+          }
+        },
+        "required": [
+          "session"
+        ],
+        "additionalProperties": false
+      },
+      "result": {
+        "type": [
+          "object",
+          "array",
+          "string",
+          "number",
+          "boolean",
+          "null"
+        ]
+      },
+      "timeoutMs": null,
+      "localOnly": true
+    },
+    "backup.restore": {
+      "params": {
+        "type": "object",
+        "properties": {
+          "session": {
+            "type": "string",
+            "maxLength": 32768
+          },
+          "id": {
+            "type": "string",
+            "maxLength": 32768
+          },
+          "preview": {
+            "type": "boolean"
+          },
+          "expectedRevision": {
+            "type": "string",
+            "maxLength": 128
+          },
+          "requestId": {
+            "type": "string",
+            "maxLength": 32768
+          }
+        },
+        "required": [
+          "session",
+          "id",
+          "preview",
+          "expectedRevision",
+          "requestId"
+        ],
+        "additionalProperties": false
+      },
+      "result": {
+        "type": [
+          "object",
+          "array",
+          "string",
+          "number",
+          "boolean",
+          "null"
+        ]
+      },
+      "timeoutMs": null,
+      "localOnly": true
+    },
+    "diagnostics.logs": {
+      "params": {
+        "type": "object",
+        "properties": {
+          "session": {
+            "type": "string",
+            "maxLength": 32768
+          }
+        },
+        "required": [
+          "session"
+        ],
+        "additionalProperties": false
+      },
+      "result": {
+        "type": [
+          "object",
+          "array",
+          "string",
+          "number",
+          "boolean",
+          "null"
+        ]
+      },
+      "timeoutMs": null,
+      "localOnly": true
+    },
+    "assets.search": {
+      "params": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "sfx",
+              "music",
+              "image",
+              "icon",
+              "effect",
+              "object",
+              "node_definition"
+            ]
+          },
+          "query": {
+            "type": "string",
+            "maxLength": 32768
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      },
+      "result": {
+        "type": [
+          "object",
+          "array",
+          "string",
+          "number",
+          "boolean",
+          "null"
+        ]
+      },
+      "timeoutMs": null,
+      "localOnly": true
+    },
+    "pick_path": {
+      "params": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "gil",
+              "directory"
+            ]
+          }
+        },
+        "required": [
+          "kind"
+        ],
+        "additionalProperties": false
+      },
+      "result": {
+        "type": "object"
+      },
+      "timeoutMs": null,
+      "localOnly": true
+    },
+    "editor.invoke": {
+      "params": {
+        "type": "object",
+        "properties": {
+          "session": {
+            "type": "string",
+            "maxLength": 128
+          },
+          "operation": {
+            "type": "string",
+            "enum": [
+              "ui.open",
+              "ui.locate"
+            ]
+          },
+          "arguments": {
+            "type": "object",
+            "properties": {
+              "family": {
+                "type": "string",
+                "maxLength": 128
+              },
+              "id": {
+                "type": "string",
+                "maxLength": 128
+              },
+              "nodeId": {
+                "type": "string",
+                "maxLength": 128
+              },
+              "compound": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "family",
+              "id"
+            ],
+            "additionalProperties": false
+          },
+          "requestId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "expectedRevision": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          }
+        },
+        "required": [
+          "session",
+          "operation",
+          "arguments",
+          "requestId",
+          "expectedRevision"
+        ],
+        "additionalProperties": false
+      },
+      "result": {
+        "type": "object"
+      },
+      "timeoutMs": null,
+      "localOnly": true
+    }
+  },
+  "events": {}
+}

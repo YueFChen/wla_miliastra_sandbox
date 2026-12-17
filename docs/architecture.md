@@ -1,0 +1,35 @@
+# 模块与依赖
+
+## 进程与所有权
+
+```mermaid
+flowchart TD
+  UI[React] --> Core[Assistant Core]
+  Core -->|stdio NDJSON v1| Plugin[Rust 插件后端]
+  Plugin -->|一次调用| Bridge[Miliastra.Bridge]
+  MCP[MCP 客户端] -->|stdio| Bridge
+  Bridge --> Application[Sandbox.Application]
+  Application -->|用户命名管道| Session[NativeSession]
+  Session --> Workspace[Sandbox.Workspace]
+  Session --> Diagnostics[Sandbox.Diagnostics]
+  Workspace --> Formats[Miliastra.Formats]
+  Workspace --> Domain[Miliastra.Domain]
+  Workspace --> Data[Miliastra.Data]
+  Session <-->|回环 TCP| Editor[官方 WPF 与画布扩展]
+  Application -->|在线会话管道| Editor
+  Assets[Miliastra.Assets] --> Data
+```
+
+1. `package/manifest.json` 和 `package/contract.json` 描述宿主入口与调用范围。Rust 负责 WLA 协议和文件选择，业务请求交给 C#。前端不得直接调用 Tauri。
+2. `Miliastra.Bridge.exe --call` 由本地后端启动，接收一行 UTF-8 JSON，包含 `method` 和 `params`。响应含 `status` 与 `data` 或结构化 `error`，关卡操作另带 `session` 和 `revision`。默认 MCP 入口服务于独立副本，使用 `--workspace-root` 指定副本根目录。
+3. 每个离线宿主管理一个 GIL。读写请求通过当前用户命名管道传递，帧为四字节小端长度和 UTF-8 JSON。变更携带预期的 GIL SHA-256 与唯一请求号。不同内容必须使用新请求号。请求结果未知时先核对当前修订。
+4. 画布窗口由官方编辑器承载。持久化文件与未提交画布是两份状态。PNG 依赖当前画布，已保存图记录由数据层读取。在线操作依赖游戏会话身份，离线快照不能替代服务器回执。
+5. 运行时按 `WLA_SANDBOX_HOME` 寻址本机数据。数据包位于 `data/current`，编辑器副本位于 `editor`，独立关卡放入 `workspaces`。升级前请关闭相关 WPF、后台会话和外部 MCP 客户端，以免安装目录中的程序正在使用。
+
+## 数据边界
+
+`Miliastra.Data` 读取经校验的版本包。原始资源以版本、类型和编号共同识别。例如音效和音乐均存在编号 10001。编辑器图标和自定义 UI 图也有重号。
+
+`Miliastra.Assets` 读取可选本机媒体目录、扩展标签和预览路径。素材的本机路径只用于预览。游戏关卡中使用对应类型的原生 ID。数据工具位于同一仓库并能独立构建，不启动 Core、游戏或 WPF。
+
+知识库、素材浏览器、模拟器各自维护独立生命周期。沙箱可以仅凭匹配的运行数据和本机编辑器工作。历史 Python 适配器已从运行时移除，`tools/Data/inputs` 中的 Python 工具只用于在具备同版原始配置时重新生成输入。

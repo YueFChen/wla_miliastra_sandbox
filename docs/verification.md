@@ -1,0 +1,50 @@
+# 回归测试
+
+以下命令在插件仓库根目录的 PowerShell 7 中执行。构建步骤见 [README](../README.md)，接口见 [MCP](mcp.md)。只在本机提供样本和数据，避免提交关卡、脚本、游戏文件或私有目录。
+
+## 无需启动游戏的检查
+
+```powershell
+pnpm typecheck
+pnpm build:ui
+cargo fmt --check
+cargo clippy --locked --all-targets -- -D warnings
+dotnet run --project tests/Protocol/Protocol.csproj
+```
+
+协议测试在当前用户下使用临时副本、命名管道和临时回环端口，验证关闭会话、路径限制、GIA 职业图和依赖、请求鉴权及取消。符号链接创建可能受本机权限限制，检查输出里的跳过标记。前端 [隔离样例](../tests/plugin/README.md) 使用模拟数据，适合核对页面排版和交互。真实插件安装另验。
+
+数据与架构回归需要可对照的 7.2、7.3 两份包，见[数据测试](data.md)。对比时分别记录每类数量，避免把图标、图片、音效和音乐中的同号资源合并。
+
+## 原生测试
+
+设置 `$runtime` 为发布目录、`$homeRoot` 为已通过环境部署的插件数据目录、`$source` 为一份数字文件名的非生产样本。需测试配套脚本时，将同版外部 Lua 放在关卡同级 `external_lua_file/`。测试通过可信本机入口另建副本，保留副本和测试日志供核查。
+
+```powershell
+& "$runtime/Miliastra.Data.Cli.exe" validate-supported "$homeRoot/data/current"
+./tests/Integration/Invoke-SessionChecks.ps1 -Runtime $runtime -HomeRoot $homeRoot -Source $source
+./tests/Integration/Invoke-SessionChecks.ps1 -Runtime $runtime -HomeRoot $homeRoot -Source $source -Canvas
+```
+
+画布测试前退出游戏和编辑器。脚本先核对会话复用、保存内容的校验、备份和事务预演，再创建一张实体图，写入 16 个新增服务端节点。带 `-Canvas` 时还会打开 WPF、定位节点、校验、保存、核对 PNG 摘要。随后关闭并重开，预演和执行恢复，核对所有初始文件哈希与来源 GIL。
+
+## WLA 安装与交接
+
+在独立的测试数据目录试装生成的本地包。将 `$cli` 指向已安装的 WLA，`$testRoot` 指向专用绝对路径。环境部署从本机读取游戏和已核验数据包，首次部署需留出编辑器副本空间。
+
+```powershell
+$id = 'wla_miliastra_sandbox'
+& $cli --data-dir $testRoot plugins install "$PWD/target/$id-0.1.0-windows-x86_64.wplug" --yes
+& $cli --data-dir $testRoot plugins enable $id --yes
+$settings = @{gamePath=$gameRoot; dataPack=$pack} | ConvertTo-Json -Compress
+& $cli --data-dir $testRoot plugins call $id environment.setup --input-json $settings --yes --timeout-ms 900000
+& $cli --data-dir $testRoot plugins call $id environment.get --input-json '{}' --yes
+```
+
+核对返回的 `editorReady`、`dataReady` 和安装目录。通过 `./tests/Integration/Invoke-PluginChecks.ps1 -Cli $cli -DataRoot $testRoot -Source $source` 检查部署后的真实插件调用。使用已知包含节点的样本时，可追加 `-Canvas -Family $family -GraphId $graphId -NodeId $nodeId` 验证 WLA 打开和定位。用桌面入口建立关卡副本，依次检查会话、图列表、备份选择、恢复预演和素材查询。只在副本上测试写入。停用和重启后复核原有数据。
+
+## 7.3 覆盖范围
+
+- 四份本机样本合计 18 张普通图、12 张已挂载职业图、97 处图内信号引用。独立读取 GIL，比对 MCP 图记录、JSON 原生字节和 GIA 主图字节。职业图另测一次导入、重编号与挂载隔离。
+- 一份含 36 个 Lua 文件的关卡离线校验为 10 项通过、19 项信息、6 项需游戏环境。原生测试完成 16 个节点的创建与保存，并在恢复后逐个核对 GIL、Lua 与工作副本清单。
+- 图内引用不含脚本中的动态调用。主图字节相等不能证明所有依赖在游戏中都能导入。在线请求、账号会话、服务器实际执行和发布结果须在相应环境另外验收，本轮未执行。
