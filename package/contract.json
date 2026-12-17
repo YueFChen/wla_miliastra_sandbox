@@ -521,6 +521,19 @@
       "timeoutMs": null,
       "localOnly": true
     },
+    "data.check_version": {
+      "params": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": false
+      },
+      "result": {
+        "type": "object"
+      },
+      "timeoutMs": null,
+      "localOnly": true
+    },
     "data.sources": {
       "params": {
         "type": "object",

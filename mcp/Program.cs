@@ -46,7 +46,7 @@ if (direct)
     catch (Exception e) { Console.WriteLine(new JsonObject { ["status"] = "error", ["error"] = new JsonObject { ["code"] = "INVALID_ARGUMENT", ["message"] = e.Message } }.ToJsonString()); }
     return;
 }
-string[] tools = ["session.list", "session.open", "session.attach", "session.close", "editor.operations", "editor.transaction", "graph.list", "graph.get", "signal.list", "signal.references", "resource.list", "resource.references", "validation.run", "backup.list", "backup.get", "backup.create", "backup.restore", "editor.invoke", "assets.search", "assets.audit", "data.status", "data.sources", "audio.bindings", "visual.bindings", "sources.search", "node.definition", .. (allowOnline ? new[] { "online.sessions", "online.invoke" } : [])];
+string[] tools = ["session.list", "session.open", "session.attach", "session.close", "editor.operations", "editor.transaction", "graph.list", "graph.get", "signal.list", "signal.references", "resource.list", "resource.references", "validation.run", "backup.list", "backup.get", "backup.create", "backup.restore", "editor.invoke", "assets.search", "assets.audit", "data.status", "data.check_version", "data.sources", "audio.bindings", "visual.bindings", "sources.search", "node.definition", .. (allowOnline ? new[] { "online.sessions", "online.invoke" } : [])];
 JsonObject Tool(string name)
 {
     var properties = new JsonObject();
@@ -57,7 +57,7 @@ JsonObject Tool(string name)
         if (mandatory)
             required.Add(key);
     }
-    if (name is not ("session.list" or "session.open" or "assets.search" or "assets.audit" or "data.status" or "data.sources" or "audio.bindings" or "visual.bindings" or "sources.search" or "node.definition" or "online.sessions" or "editor.operations"))
+    if (name is not ("session.list" or "session.open" or "assets.search" or "assets.audit" or "data.status" or "data.check_version" or "data.sources" or "audio.bindings" or "visual.bindings" or "sources.search" or "node.definition" or "online.sessions" or "editor.operations"))
         Add("session", "string", name == "online.invoke" ? "在线会话 token" : "副本宿主会话 ID", true);
     if (name == "session.open")
     {
@@ -187,6 +187,7 @@ JsonObject Tool(string name)
         "audio.bindings" => "只读查询已构建的音频绑定索引。",
         "visual.bindings" => "只读查询视觉绑定索引和本地预览。",
         "data.status" => "查询当前数据包版本、指纹及各类型数量，无需关卡副本。",
+        "data.check_version" => "检查本机游戏版本和编辑器来源是否与已适配版本一致。",
         "data.sources" => "检查已配置游戏的数据来源和当前数据包绑定状态。",
         "sources.search" => "只读检索已配置游戏的节点和预制体。",
         "node.definition" => "按节点定义 ID 查询当前数据包中的节点，无需关卡副本。",

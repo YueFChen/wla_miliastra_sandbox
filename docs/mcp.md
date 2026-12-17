@@ -12,12 +12,15 @@
 |---|---|
 | `visual.bindings` | 查询[图像、特效与对象索引](visual-bindings.md)。`type` 可选 `image`、`ui_effect`、`icon`、`effect`、`object`。可选 `query` 最长 128 字符，`offset` 从 0 开始，`limit` 为 1–100，默认 20。`verify` 默认关闭 |
 | `audio.bindings` | 查询[音频索引](audio-bindings.md)。可选 `type` 为 `sfx` 或 `music`，`status` 为 `bound`、`ambiguous` 或 `unresolved`。可选 `query` 最长 128 字符，`offset` 从 0 开始，`limit` 为 1–100，默认 20 |
+| `data.check_version` | 空对象。对照本机安装与已支持的游戏版本、编辑器版本和来源摘要，返回[换版检查结果](pipeline.md#游戏更新后先检查版本)及原因。无需运行包，不接受外部路径 |
 | `data.sources` | 空对象。核对已配置的游戏原件、计数、摘要和字段来源。未部署当前包时比较项为 `null` |
 | `sources.search` | 直接查本机原件。必填 `type` 为 `node_definition` 或 `object`。可选 `query` 最长 128 个字符，`limit` 为 1–100，默认 20 |
 | `data.status` | 空对象。返回生效版本、整包 SHA-256 和各类记录数 |
 | `node.definition` | `{"id":"4561"}` 默认查运行包。传 `{"id":"337","source":"editor"}` 直接从本机原件查询。查看该定义的名称、图族、原生键和引脚。图中实例 ID 用于定位，不能代替定义 ID |
 | `assets.search` | 可选 `type`、`query`、`limit`。例如 `{"type":"ui_effect","limit":10}`，返回元数据 |
 | `assets.audit` | 例如 `{"type":"sfx","status":"missingLocal","offset":0,"limit":50}`。可选 `verify=true` 全量核验清单声明的本机预览文件 |
+
+检查版本时，先看返回数据的 `status` 和 `reason`。`verified` 才表示原件通过校验。`gameVersion`、`editorVersion` 为本机值，`expectedGameVersion`、`expectedEditorVersion` 为插件支持值。版本不一致时不再解析原件，尚未核验的摘要可为空。运行包和可选索引的状态分别通过 `data.status`、`audio.bindings`、`visual.bindings` 查询。
 
 以上查询均无需 `session`。原件查询只读已登记的游戏根目录，拒绝 MCP 传入路径。未部署补充包也可查 `data.sources`、`sources.search` 和 `source="editor"` 的节点。损坏包不会触发自动降级。每次原件查询重新核验来源，连续调用期间如 `sourceSha256` 变化，请重新查询。
 

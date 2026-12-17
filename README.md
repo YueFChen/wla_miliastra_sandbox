@@ -2,11 +2,17 @@
 
 [Wonderland Assistant](https://github.com/YueFChen/Wonderland_Assistant) 的 Windows x64 插件，用于管理千星奇域关卡、离线编辑原生节点图、查看资源引用、校验内容、建立快照和恢复关卡。
 
-插件 ID 为 `wla_miliastra_sandbox`。当前开发版本为 **0.2.3**，适配 **国服 7.3.0.49816948**。本项目由社区维护，与 miHoYo / HoYoverse 无隶属关系。
+插件 ID 为 `wla_miliastra_sandbox`。当前开发版本为 **0.2.4**，适配 **国服 7.3.0.49816948**。本项目由社区维护，与 miHoYo / HoYoverse 无隶属关系。
 
 > **致谢**　感谢 [ThaiShangWangQing 和千星沙箱 Plus 的所有贡献者](https://github.com/ThaiShangWangQing/miliastra-sandbox-plus)。本项目直接从原项目 Fork，沿用其离线会话、关卡读写、原生画布增强与校验成果。保留 [原始提交历史](https://github.com/ThaiShangWangQing/miliastra-sandbox-plus/tree/4637f69eaa6d9d349f20aa5a9dbb39c4cb90c9c9)、[MIT 许可和版权声明](LICENSE) 与 [第三方声明](THIRD_PARTY_NOTICES.md)。重构前的 [本地 7.3 适配基线](https://github.com/YueFChen/wla_miliastra_sandbox/tree/0e37e41f1cd4c402d98f07e014010a71bf26e7f7) 可用于版本对照。
 
-## 0.2.3 · 图像、特效与对象绑定
+## 0.2.4 · 换版检查和数据重建
+
+游戏更新后，在「数据与素材 → 本机原件」点击「检查版本」，或用 MCP `data.check_version` 查看本机游戏、编辑器与当前支持版本。检查只读已配置的本机目录，无需关卡和运行包。
+
+需要重建已适配的数据时，用[换版脚本](docs/pipeline.md#一次重建运行包和两份索引)一次生成运行包、音频和图像索引。传入旧包可同时生成差异报告。发现未知版本或原件不一致时停止生成，保留现用数据。
+
+## 图像、特效与对象绑定
 
 在「数据与素材 → 图像与特效」查询 UI 图片、UI 特效、图标、关卡特效和官方对象。国服 7.3 支持 9,787 条记录，包含 1,730 个图片 ID 的 PNG 路径、196 个 UI 特效 ID 的预制体路径，以及 3,341 个对象的名称来源。MCP 方法为 `visual.bindings`。
 
@@ -51,7 +57,7 @@ $packs = "$env:LOCALAPPDATA/WLA/Packs"
 ./scripts/prepare-data.ps1 -Version 7.3.0.49816948 -FromHistory -Destination "$packs/CN-7.3-history"
 ```
 
-- 本地开发包输出到 `target/wla_miliastra_sandbox-0.2.3-windows-x86_64.wplug`，未签名。构建不会上传或推广版本。
+- 本地开发包输出到 `target/wla_miliastra_sandbox-0.2.4-windows-x86_64.wplug`，未签名。构建不会上传或推广版本。
 - 首次构建使用 `artifacts/runtime`。再次构建时指定新目录，例如 `-Output ./artifacts/runtime-next`。使用同名参数对应的数据准备命令为 `-Runtime ./artifacts/runtime-next`。
 - 例子使用完整 Git 历史进行离线初始化。日常可以用 `-Tables` 指定同版输入，加 `-EditorJson` 从本机重建节点。已有完整原始导出时还可生成目录表。参阅[三种准备方式](docs/pipeline.md)。仅离线表生成脚本使用 Python 3.11+。运行时绑定直接使用随包的 .NET CLI。
 - 插件包不含游戏、完整编辑器、玩家数据或媒体库。开箱可读的目录条目并不保证已有本地试听或预览媒体。

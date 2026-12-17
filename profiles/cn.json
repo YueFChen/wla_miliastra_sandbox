@@ -142,6 +142,13 @@
   "audioMusicTableSha256": "40ae18965b9c8970c495aac855879228dcd468aca459a01188f6d7e085c77aaf",
   "audioIndexSha256": "fee2fda11fdb790bf58b6dc81c58c1b71ca2ff9d3213c22d296d45430428552c",
   "audioConfigCommit": "663f2f3ea151be236d223b7fc3860df101edfac4",
+  "catalogTableSha256": {
+    "ExcelBinOutput/BeyondAudioMusicCategoryExcelConfigData.json": "26b9f1b705e811a85fe7b75ab21309cd65244a9cd7bed71698405b85880e3588",
+    "ExcelBinOutput/BeyondAudioSFXCategoryExcelConfigData.json": "ca229ac5dc42cf0f31f04de7e41a0dd1fec8c2115dbd9758de95f0edefcdae79",
+    "ExcelBinOutput/BeyondInstructionManualExcelConfigData.json": "232ae884d9d9b3f6f4b89ccb9897ca002e438c7f2fc58c193851e84b04458413",
+    "ExcelBinOutput/BeyondRetTextMapExcelConfigData.json": "5c92a2ce27d532d0356f0d20f6358510072aa640e23e399fca7eec7207a934f0",
+    "ExcelBinOutput/ConstValueExcelConfigData.json": "fb8bbd2cce16b9e423ca9711356673f0b38929f03aec6f3b0b9e14b8d0cf5b7a"
+  },
   "visualConfigCommit": "663f2f3ea151be236d223b7fc3860df101edfac4",
   "visualTableSha256": {
     "BinOutput/Beyond/10239658231003490456.json": "cbef25cc255e8165b43ec10764a93207f0428848e0f37d45534a5c179dc3b1c6",

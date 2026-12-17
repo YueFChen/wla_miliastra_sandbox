@@ -2,6 +2,14 @@ import React, { useState } from "react";
 import { host, type BridgeReply } from "./api.ts";
 import { NodeDetail, type Node } from "./DataWorkbench.tsx";
 
+type VersionCheck = {
+  status: string;
+  reason: string;
+  gameVersion: string | null;
+  editorVersion: string | null;
+  expectedGameVersion: string | null;
+  expectedEditorVersion: string | null;
+};
 type Inspection = {
   gameVersion: string;
   editorVersion: string;
@@ -44,7 +52,8 @@ const fieldNames: Record<string, string> = {
 const matchText = (value: boolean | null) =>
   value === null ? "未对比" : value ? "一致" : "不一致";
 export function LocalSources() {
-  const [inspection, setInspection] = useState<Inspection | null>(null),
+  const [versionCheck, setVersionCheck] = useState<VersionCheck | null>(null),
+    [inspection, setInspection] = useState<Inspection | null>(null),
     [searchResult, setSearchResult] = useState<SearchResult | null>(null),
     [node, setNode] = useState<Node | null>(null),
     [type, setType] = useState("node_definition"),
@@ -82,13 +91,36 @@ export function LocalSources() {
       <div className="actions">
         <button
           disabled={busy}
-          onClick={async () =>
-            setInspection(await call<Inspection>("data.sources"))
-          }
+          onClick={async () => {
+            setVersionCheck(null);
+            setInspection(null);
+            setVersionCheck(await call<VersionCheck>("data.check_version"));
+          }}
+        >
+          检查版本
+        </button>
+        <button
+          disabled={busy}
+          onClick={async () => {
+            setInspection(null);
+            setVersionCheck(null);
+            setInspection(await call<Inspection>("data.sources"));
+          }}
         >
           核验本机来源
         </button>
       </div>
+      {versionCheck && (
+        <p role="status">
+          {versionCheck.reason}。本机游戏 {versionCheck.gameVersion ?? "未知"} · 编辑器{" "}
+          {versionCheck.editorVersion ?? "未知"}。已适配游戏{" "}
+          {versionCheck.expectedGameVersion ?? "未知"} · 编辑器{" "}
+          {versionCheck.expectedEditorVersion ?? "未知"}。
+          {versionCheck.status === "versionChanged" && " 请等待匹配版本适配。"}
+          {versionCheck.status === "sourceChanged" && " 请先核验游戏安装完整性。"}
+          {versionCheck.status === "notConfigured" && " 请在环境页选择游戏目录。"}
+        </p>
+      )}
       {busy && <p role="status">正在读取本机原件…</p>}
       {error && (
         <div className="error" role="alert">

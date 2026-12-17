@@ -42,15 +42,31 @@ internal static class DataQueries
         long? ModelId, IReadOnlyList<long>? GraphFamilies);
     private sealed record SourceSearch(string Type, string Query, int Limit);
 
+    private static string? ReadGameRoot(string home)
+    {
+        string pathFile = Path.Combine(home, "game-path.txt");
+        FileAttributes attributes;
+        try { attributes = File.GetAttributes(pathFile); }
+        catch (FileNotFoundException) { return null; }
+        catch (DirectoryNotFoundException) { return null; }
+        if ((attributes & (FileAttributes.ReparsePoint | FileAttributes.Directory)) != 0)
+            throw new InvalidDataException("Invalid configuration file");
+        FileIdentity.RequireSingleLink(pathFile);
+        using var stream = File.OpenRead(pathFile);
+        byte[] buffer = new byte[65537];
+        int length = 0, read;
+        while (length < buffer.Length && (read = stream.Read(buffer, length, buffer.Length - length)) > 0)
+            length += read;
+        if (length > 65536) throw new InvalidDataException("Configuration too large");
+        using var reader = new StreamReader(new MemoryStream(buffer, 0, length));
+        return reader.ReadToEnd().Trim();
+    }
+
     private static EditorSources LoadEditorSources(string home)
     {
         try
         {
-            string pathFile = Path.Combine(home, "game-path.txt");
-            if ((File.GetAttributes(pathFile) & FileAttributes.ReparsePoint) != 0)
-                throw new InvalidDataException("Linked path file");
-            FileIdentity.RequireSingleLink(pathFile);
-            return EditorSources.Load(File.ReadAllText(pathFile).Trim());
+            return EditorSources.Load(ReadGameRoot(home) ?? throw new InvalidDataException("Missing configuration"));
         }
         catch (Exception e) when (e is InvalidDataException or IOException or UnauthorizedAccessException or ArgumentException or InvalidOperationException or JsonException or BridgeException)
         {
@@ -189,6 +205,19 @@ internal static class DataQueries
             try { return new JsonObject { ["status"] = "ok", ["data"] = Json(AudioBindings.Query(index, audioPack, type, status, query, offset, limit)) }; }
             catch (Exception e) when (e is InvalidDataException or IOException or UnauthorizedAccessException or ArgumentException or InvalidOperationException or JsonException)
             { throw new BridgeException("INVALID_AUDIO_INDEX", "音频绑定索引无效。"); }
+        }
+        if (method == "data.check_version")
+        {
+            Keys(p);
+            try
+            {
+                return new JsonObject { ["status"] = "ok", ["data"] = Json(EditorSources.CheckVersion(ReadGameRoot(home))) };
+            }
+            catch (Exception e) when (e is InvalidDataException or IOException or UnauthorizedAccessException or ArgumentException or InvalidOperationException or BridgeException)
+            {
+                var unavailable = EditorSources.CheckVersion(null) with { Status = "unavailable", Reason = "无法读取游戏目录配置" };
+                return new JsonObject { ["status"] = "ok", ["data"] = Json(unavailable) };
+            }
         }
         if (method == "data.sources")
             return InspectSources(p, home);

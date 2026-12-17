@@ -6,6 +6,7 @@
     <Nullable>enable</Nullable>
   </PropertyGroup>
   <ItemGroup>
+    <None Include="../../package/contract.json" Link="contract.json" CopyToOutputDirectory="PreserveNewest" />
     <ProjectReference Include="../../mcp/Miliastra.Bridge.csproj" />
     <ProjectReference Include="../../dotnet/Sandbox.Application/Sandbox.Application.csproj" />
   </ItemGroup>

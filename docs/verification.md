@@ -19,6 +19,18 @@ dotnet run --project tests/Protocol/Protocol.csproj
 
 上述架构测试检查引用方向、版本一致性和嵌入配置。Python 测试从合成样本生成表和节点，检查模型错配等错误。设好 `WLA_DATA_TEST_ROOT` 后重新运行协议测试，增加真实版本包和素材查询检查。完整数据回归另需可对照的 7.2、7.3 两份包，见[数据测试](data.md#本机回归)。对比时分别记录每类数量，避免把图标、图片、音效和音乐中的同号资源合并。
 
+## 换版检查与组合重建
+
+先按[换版流程](pipeline.md#一次重建运行包和两份索引)准备 `$gameRoot`、`$configRoot`、`$runtime` 和一份已核验的旧包 `$previousPack`。在仓库和输入目录以外指定尚未创建的 `$testRoot`。以下测试只读取现有输入，在新目录检查重建、差异摘要、版本不匹配、配置混用和重复写入。
+
+```powershell
+./tests/Pipeline/version.ps1 -GameRoot $gameRoot -ConfigRoot $configRoot -Baseline $previousPack -TestRoot $testRoot -Runtime $runtime
+```
+
+本机国服 7.3 验收使用同一提交的 24 个输入。在线获取和本机离线输入重建的四份运行表、音频索引与图像索引逐字节一致。对照 7.2 时，运行目录新增 1,208 条、移除 1 条、变更 264 条。节点单独比较有 89 条新收录、1 条移出，能确定的名称变化有 2 条。缺少可比字段的记录保留在详细报告内。与同版数据包对比时，所有变化项均为零。
+
+协议检查同时核对宿主方法命名规则。用 `check_editor_sources.py` 对比 CLI 与无运行包的 MCP 检查结果，传 `--verify-rejection` 时还会在副本中模拟未适配版本、原件变化和清单摘要被改写。
+
 ## 原件与部署
 
 仅设置 `WLA_TEST_GAME` 即可用 `--sources` 检查本机节点、预制体与模型。另设 `WLA_TEST_AUDIO_GAME` 才读取本机音频包，可用 `WLA_TEST_SFX` 对照音效条目。未设置实机参数时仅检查合成输入和路径限制。

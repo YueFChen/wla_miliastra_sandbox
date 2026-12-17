@@ -26,7 +26,7 @@ internal static class DataQueryTests
         if (listed.Any(x => x?["name"]?.ToString() == "data.compare"))
             throw new Exception("MCP exposed data.compare");
         JsonNode Tool(string name) => listed.Single(x => x?["name"]?.ToString() == name)!;
-        foreach (string name in new[] { "data.status", "data.sources", "audio.bindings", "visual.bindings", "sources.search", "node.definition", "assets.search", "assets.audit" })
+        foreach (string name in new[] { "data.status", "data.check_version", "data.sources", "audio.bindings", "visual.bindings", "sources.search", "node.definition", "assets.search", "assets.audit" })
             if (Tool(name)["description"]!.ToString().Contains("仅操作已登记工作副本") ||
             Tool(name)["inputSchema"]!["properties"]!["session"] != null)
                 throw new Exception("Query tool claims a workspace is required");
@@ -60,6 +60,7 @@ internal static class DataQueryTests
             Tool("node.definition")["inputSchema"]?["properties"]?["id"]?["maxLength"]?.GetValue<int>() != 32 ||
             Tool("node.definition")["inputSchema"]?["properties"]?["source"]?["enum"]?.AsArray().Count != 2 ||
             Tool("sources.search")["inputSchema"]?["properties"]?["limit"]?["maximum"]?.GetValue<int>() != 100 ||
+            Tool("data.check_version")["inputSchema"]?["properties"]?.AsObject().Count != 0 ||
             Tool("data.sources")["inputSchema"]?["properties"]?.AsObject().Count != 0)
             throw new Exception("Incorrect MCP query schema");
         Console.WriteLine("Sessionless MCP tool descriptions and schemas passed");
@@ -67,6 +68,16 @@ internal static class DataQueryTests
 
     internal static async Task Check()
     {
+        var contract = JsonNode.Parse(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "contract.json")))!;
+        foreach (var method in contract["methods"]!.AsObject())
+        {
+            bool valid = method.Key.Split('.').All(part => part.Length > 0 &&
+                part[0] is >= 'a' and <= 'z' &&
+                part.All(c => c is >= 'a' and <= 'z' or >= '0' and <= '9' or '_'));
+            if (!valid) throw new Exception($"Invalid host method name: {method.Key}");
+        }
+        if (contract["methods"]?["data.check_version"] is null || contract["methods"]?["data.checkVersion"] is not null)
+            throw new Exception("Incorrect version check contract method");
         await CheckToolList();
         string isolated = Path.Combine(Path.GetTempPath(), "wla-source-query-" + Guid.NewGuid().ToString("N"));
         string? oldHome = Environment.GetEnvironmentVariable("WLA_SANDBOX_HOME");
@@ -75,6 +86,29 @@ internal static class DataQueryTests
             Directory.CreateDirectory(isolated);
             Environment.SetEnvironmentVariable("WLA_SANDBOX_HOME", isolated);
             var bridge = new Bridge(false, isolated);
+            var version = await bridge.InvokeAsync("data.check_version", new JsonObject());
+            if (version["data"]?["status"]?.ToString() != "notConfigured" || version["data"]?["expectedGameVersion"] == null)
+                throw new Exception("Version check must work without configuration or data pack");
+            string configPath = Path.Combine(isolated, "game-path.txt");
+            async Task CheckUnavailableConfig()
+            {
+                var result = await bridge.InvokeAsync("data.check_version", new JsonObject());
+                if (result["data"]?["status"]?.ToString() != "unavailable" ||
+                    result.ToJsonString().Contains(isolated, StringComparison.OrdinalIgnoreCase))
+                    throw new Exception("Invalid configuration must be unavailable without exposing its path");
+                try
+                {
+                    await bridge.InvokeAsync("data.sources", new JsonObject());
+                    throw new Exception("Invalid configuration accepted by source query");
+                }
+                catch (BridgeException e) when (e.Code == "SOURCE_UNAVAILABLE") { }
+            }
+            Directory.CreateDirectory(configPath);
+            await CheckUnavailableConfig();
+            Directory.Delete(configPath);
+            File.WriteAllText(configPath, new string('x', 65537));
+            await CheckUnavailableConfig();
+            File.Delete(configPath);
             foreach (var (method, args, code) in new[] {
                 ("visual.bindings", new JsonObject { ["path"] = "x" }, "INVALID_ARGUMENT"),
                 ("visual.bindings", new JsonObject { ["type"] = "sfx" }, "INVALID_ARGUMENT"),
@@ -92,6 +126,7 @@ internal static class DataQueryTests
                 ("audio.bindings", new JsonObject { ["limit"] = 0 }, "INVALID_ARGUMENT"),
                 ("audio.bindings", new JsonObject { ["limit"] = 101 }, "INVALID_ARGUMENT"),
                 ("audio.bindings", new JsonObject(), "AUDIO_INDEX_MISSING"),
+                ("data.check_version", new JsonObject { ["path"] = "x" }, "INVALID_ARGUMENT"),
                 ("data.sources", new JsonObject { ["path"] = "x" }, "INVALID_ARGUMENT"),
                 ("sources.search", new JsonObject { ["type"] = "object", ["path"] = "x" }, "INVALID_ARGUMENT"),
                 ("sources.search", new JsonObject { ["type"] = "object", ["limit"] = 101 }, "INVALID_ARGUMENT"),

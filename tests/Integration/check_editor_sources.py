@@ -25,6 +25,13 @@ def check(runtime, game):
             == (832, 951, 3341, 3338), "Unexpected 7.3 editor coverage")
     require(summary["inputFiles"] == 4175, "Unexpected input count")
 
+    version = json.loads(subprocess.check_output(
+        [runtime / "Miliastra.Data.Cli.exe", "check-version", game], timeout=90))
+    require(version["status"] == "verified" and version["sourceSha256"] == summary["sourceSha256"],
+            "Version check did not verify the same local sources")
+    require(version["editorVersion"] == version["expectedEditorVersion"] == profile["dataVersion"],
+            "Expected and actual versions disagree")
+
     requests = []
     def request(method, **params):
         requests.append({"jsonrpc": "2.0", "method": method, "id": len(requests) + 1, "params": params})
@@ -39,6 +46,8 @@ def check(runtime, game):
         ("sources.search", {"type": "object", "query": "10003001", "limit": 1}),
         ("sources.search", {"type": "object", "query": "20001224"}),
         ("sources.search", {"type": "object", "query": "1000000", "limit": 1}),
+        ("data.check_version", {}),
+        ("data.check_version", {"gamePath": str(game)}),
         ("data.sources", {"gamePath": str(game)}),
         ("sources.search", {"type": "object", "limit": 101}),
         ("node.definition", {"id": "337", "source": "editor", "root": str(game)}),
@@ -60,7 +69,7 @@ def check(runtime, game):
         require(all("result" in r for r in replies), "Unexpected transport-level failure")
         tools = {t["name"]: t["inputSchema"] for t in replies[1]["result"]["tools"]}
         require("data.compare" not in tools, "Untrusted callers must not select arbitrary paths")
-        for name in ("data.sources", "sources.search", "node.definition"):
+        for name in ("data.check_version", "data.sources", "sources.search", "node.definition"):
             schema = tools[name]
             expected = contract[name]["params"]
             require(set(schema["required"]) == set(expected["required"]), name + " required fields")
@@ -85,7 +94,9 @@ def check(runtime, game):
         require(not item.get("name") and not item.get("body"), "Enrichment or raw bytes leaked")
         require(any(r["id"] == "10003001" for r in data[4]["items"]), "Model lookup")
         require(data[5]["items"][0].get("modelId") is None, "Unverified model inferred")
-        for result in results[6:]:
+        require(not results[6]["isError"] and results[6]["structuredContent"]["data"] == version,
+                "Snapshot-free version reports differ between MCP and CLI")
+        for result in results[7:]:
             require(result["isError"] and result["structuredContent"]["error"]["code"] == "INVALID_ARGUMENT",
                     "Unexpected path or invalid limit accepted")
     print("Snapshot-free CLI, MCP and WLA contracts verified against the same editor sources.")
@@ -125,6 +136,18 @@ def check_integrity(runtime, game, supplement):
         version = json.loads((ROOT / "profiles/cn.json").read_bytes())["dataVersion"]
         config = f"game_version={version.rsplit('.', 1)[0]}\nwpf_version={version}\n"
         (fixture / "config.ini").write_text(config, encoding="utf-8-sig")
+        def status():
+            return json.loads(subprocess.check_output([cli, "check-version", fixture], timeout=60))
+
+        require(status()["status"] == "verified", "Clean editor fixture not recognized")
+        future = "99.0.0.1"
+        (fixture / "config.ini").write_text(f"game_version=99.0.0\nwpf_version={future}\n", encoding="utf-8")
+        change = status()
+        require(change["status"] == "versionChanged" and change["editorVersion"] == future
+                and change["expectedEditorVersion"] == version and not change.get("sourceSha256"),
+                "Unknown version should be reported without endorsing its contents")
+        reject("inspect-game", fixture)
+        (fixture / "config.ini").write_text(config, encoding="utf-8-sig")
         expected = json.loads(subprocess.check_output([cli, "inspect-game", fixture], timeout=60))
         require(expected["inputFiles"] == len(inputs), "Unrelated settings changed the binding")
         forbidden = fixture / "must-not-create"
@@ -136,10 +159,14 @@ def check_integrity(runtime, game, supplement):
         reject("inspect-game", fixture)
         duplicate.unlink()
         extra.write_bytes(extra.read_bytes() + b" ")
+        require(status()["status"] == "sourceChanged", "Changed source reported as verified")
         reject("inspect-game", fixture)
         originals[1]["md5"] = hashlib.md5(extra.read_bytes(), usedforsecurity=False).hexdigest()
         emit_manifest()
         reject("inspect-game", fixture)
+        forged = status()
+        require(forged["status"] == "sourceChanged" and forged.get("sourceSha256") != expected["sourceSha256"],
+                "Manifest rewrite concealed a source change")
         output = Path(d) / "candidate"
         reject("bind-game", fixture, supplement, output)
         require(not output.exists(), "Corrupt sources left a candidate")

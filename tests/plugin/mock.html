@@ -35,7 +35,7 @@
       switch (m.method) {
         case "environment.get":
           data = {
-            version: "0.2.3",
+            version: "0.2.4",
             home: "C:/Sandbox",
             editorReady: true,
             editorVersion: "7.3",
@@ -83,6 +83,9 @@
               { title: "示例检查", status: "passed", detail: "测试数据" },
             ],
           };
+          break;
+        case "data.check_version":
+          data = { status: "verified", reason: "本机版本与已适配来源一致", gameVersion: "7.3", editorVersion: "7.3", expectedGameVersion: "7.3", expectedEditorVersion: "7.3", editorDllMd5: "mock", expectedEditorDllMd5: "mock", sourceSha256: "mock", expectedSourceSha256: "mock", inputFiles: 4175 };
           break;
         case "data.sources":
           data = {

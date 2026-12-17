@@ -28,6 +28,8 @@ flowchart TD
 
 ## 本机原件
 
+[版本检查](pipeline.md#游戏更新后先检查版本)由 `EditorSources.CheckVersion` 提供给数据 CLI、MCP 和 WLA。它与原件读取共用本机路径、版本解析、清单和文件校验。检查不加载运行包，不执行编辑器，也不解码未知版本的内容。开发机的组合脚本负责准备同版输入并调用已有构建与比较入口。运行时无需网络或 Python。
+
 `Miliastra.Data.EditorSources` 限定本机游戏根目录、版本、清单和文件集合，在解析前核对整体摘要。`EditorNodeReader` 负责节点键、引脚字段及中文文本，`EditorPrefabReader` 负责预制体编号、类型与已核实的模型字段。两者不加载历史表。`EditorBinding` 负责比较、合并受支持的补充字段，并验证生成包。CLI 与 WLA 部署走同一套逻辑。旧 Python 脚本可对独立导出做交叉验证，插件不启动 Python。
 
 `Miliastra.Assets.NativeAudioIndex` 读取本机音频包的事件图和媒体目录。`AudioBindings` 负责校验外部配置与本机音频包、生成固定版本的[音频绑定索引](audio-bindings.md)并按条件查询。生成索引时由 CLI 调用库读取音频包。WLA 与 MCP 的 `audio.bindings` 只查本机快照，可选用同版数据补充名称。`AudioSourceAudit` 另提供基于 WEM 摘要的独立交叉检查。`assets.audit` 继续用于独立的本地清单与预览核验。

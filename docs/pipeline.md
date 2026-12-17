@@ -2,6 +2,58 @@
 
 日常部署直接在 WLA 选择本机目录。已有安装自动复用已核验的数据，首次完整编辑还需补充包。直接绑定、查询和核对见[本机原件](editor-sources.md)。以下是补充包与独立候选的离线准备流程。
 
+## 游戏更新后先检查版本
+
+进入 WLA「数据与素材 → 本机原件」，点击「检查版本」，或通过 MCP 调用无参数的 `data.check_version`。无需打开关卡或安装补充包。若尚未在 WLA 保存游戏目录，可从源码构建后直接调用 CLI。
+
+```powershell
+$gameRoot = (Read-Host '游戏根目录').Trim('"')
+$cli = './artifacts/runtime/Miliastra.Data.Cli.exe'
+$result = & $cli check-version $gameRoot | ConvertFrom-Json
+if ($LASTEXITCODE) { throw '无法运行版本检查' }
+$result | Select-Object status, gameVersion, editorVersion, expectedEditorVersion, reason
+```
+
+命令成功表示已得到报告。自动化脚本须判断 `status`。接口不联网，不加载游戏或未知版本的编辑器代码。
+
+| 状态 | 含义与处理 |
+|---|---|
+| `verified` | 本机游戏、编辑器版本和原件指纹与支持配置一致。用 `data.status` 另查运行包是否可用。已有正确数据时无需重建 |
+| `versionChanged` | 游戏或编辑器版本已变化。保留旧包，待新版本映射、指纹和画布兼容性核验后再生成 |
+| `sourceChanged` | 配置、清单或源文件校验失败。先检查更新是否完成和安装完整性，同号版本也可能有资源变化 |
+| `notConfigured` | 未登记游戏目录。在 WLA 环境页配置，或通过 CLI 指定本机目录 |
+| `unavailable` | 必要文件或目录缺失或无法读取，按 `reason` 排查后重试 |
+
+## 一次重建运行包和两份索引
+
+维护时使用 [prepare-version.ps1](../scripts/prepare-version.ps1)。需要已构建的运行时、PowerShell 7 和 Python 3.11+。脚本以[国服支持配置](../profiles/cn.json)为准，在生成前后核验本机来源，复用同一份 [AnimeGameData 固定提交](https://github.com/DimbreathBot/AnimeGameData/tree/663f2f3ea151be236d223b7fc3860df101edfac4) 的 24 个文件。所需输入为 20 张 Excel 表、两张资源映射和两份中文文本。无需历史 Git 数据、预览清单或全盘扫描图片。
+
+```powershell
+$pluginHome = "$env:APPDATA/com.wonderland.assistant/plugin-data/wla_miliastra_sandbox"
+$gameRoot = (Get-Content -LiteralPath "$pluginHome/game-path.txt" -Raw).Trim()
+$packs = "$env:LOCALAPPDATA/WLA/Packs"
+[IO.Directory]::CreateDirectory($packs) | Out-Null
+$next = Join-Path $packs ("CN-review-" + (Get-Date -Format 'yyyyMMdd-HHmmss'))
+$options = @{ GameRoot = $gameRoot; Destination = $next }
+if (Test-Path -LiteralPath "$pluginHome/data/current/manifest.json") {
+    $options.Baseline = "$pluginHome/data/current"
+}
+./scripts/prepare-version.ps1 @options -FetchConfig
+```
+
+只有显式传入 `-FetchConfig` 才下载 24 份配置。离线时将最后一行换成 `./scripts/prepare-version.ps1 @options -ConfigRoot $configRoot`，指定包含 `ExcelBinOutput`、`BinOutput/Beyond` 和 `TextMap` 的绝对目录。可用 `-Runtime` 和 `-Python` 另选运行目录与解释器。输出目录必须是源目录和仓库以外的新目录，且父目录已存在。请保留当前可用版本，避免把候选直接写进插件数据区。
+
+| 新目录中的文件 | 用途 |
+|---|---|
+| `report.json` | 版本检查、输入与输出摘要、运行记录数、音频和图像覆盖、可选的基线摘要 |
+| `pack/` | 在 WLA 环境页选择此子目录作为补充包。四张表及其来源记录均已生成 |
+| `audio-bindings.json`、`visual-bindings.json` | 独立的本机索引。分别按[音频](audio-bindings.md)和[图像](visual-bindings.md)说明部署到插件数据目录 |
+| `diff.json` | 仅指定 `-Baseline` 时生成。比较两份运行包的条目和节点定义，详情见[数据差异](data.md) |
+
+只在所有核验通过后生成目标目录。此命令保留原有安装和基线，不自动切换版本，不提取图片或音频。与当前包对比可以验证重建是否一致，与上个版本对比可以定位新增、移除及变更。目录变化和节点定义的细分变化采用不同口径，不能相加。
+
+## 单独准备补充包
+
 使用 PowerShell 7。在插件仓库根目录完成[构建](../README.md#从源码构建)后，按输入来源选择以下一种方式。目标目录必须尚未创建，父目录需要可写。游戏目录、原始快照和玩家文件仅作输入。不要提交生成的数据包或输入。
 
 ```powershell
@@ -29,7 +81,7 @@ $editorJson = Join-Path $gameRoot 'BeyondAssets/BeyondAssistEditor/Resource/Json
 & $prepare -Version $version -ExcelRoot $excelRoot -OfficialPrefabs $prefabs -EditorJson $editorJson -Destination "$packs/CN-7.3-raw"
 ```
 
-编辑器内的中文节点文件无法代替外部 Excel 配置导出。该映射只适用已审核的 7.3 输入。0.2.3 已用[固定提交](https://github.com/DimbreathBot/AnimeGameData/tree/663f2f3ea151be236d223b7fc3860df101edfac4)的 12 张 Excel 表、两份中文文本及本机节点、预制体原件跑通此流程。生成的四张表与首选包逐字节相同。所需的 Excel 表见 [Get-RawHashes](../scripts/prepare-data.ps1)。[图像与特效索引](visual-bindings.md)只取自身需要的配置，和完整运行包分别生成。
+编辑器内的中文节点文件无法代替外部 Excel 配置导出。该映射只适用已审核的 7.3 输入。0.2.3 已用[固定提交](https://github.com/DimbreathBot/AnimeGameData/tree/663f2f3ea151be236d223b7fc3860df101edfac4)的 12 张 Excel 表、两份中文文本及本机节点、预制体原件跑通此流程。生成的四张表与首选包逐字节相同。所需的 Excel 表见 [Get-RawHashes](../scripts/prepare-data.ps1)。仅需[图像与特效索引](visual-bindings.md)时也可单独准备相应配置。
 
 ## 从历史快照初始化
 

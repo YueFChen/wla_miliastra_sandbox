@@ -5,7 +5,9 @@ using Miliastra.Data;
 
 try
 {
-    if (args is ["index-visual", var visualGame, var configRoot, var visualOutput])
+    if (args is ["check-version", var versionGame])
+        Print(EditorSources.CheckVersion(versionGame));
+    else if (args is ["index-visual", var visualGame, var configRoot, var visualOutput])
         Print(VisualBindings.Build(visualGame, configRoot, visualOutput));
     else if (args is ["query-visual", var visualIndex])
         Print(VisualBindings.Query(visualIndex, null));
