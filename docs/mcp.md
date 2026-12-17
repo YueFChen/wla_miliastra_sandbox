@@ -10,6 +10,7 @@
 
 | 方法 | 参数与用途 |
 |---|---|
+| `visual.bindings` | 查询[图像、特效与对象索引](visual-bindings.md)。`type` 可选 `image`、`ui_effect`、`icon`、`effect`、`object`。可选 `query` 最长 128 字符，`offset` 从 0 开始，`limit` 为 1–100，默认 20。`verify` 默认关闭 |
 | `audio.bindings` | 查询[音频索引](audio-bindings.md)。可选 `type` 为 `sfx` 或 `music`，`status` 为 `bound`、`ambiguous` 或 `unresolved`。可选 `query` 最长 128 字符，`offset` 从 0 开始，`limit` 为 1–100，默认 20 |
 | `data.sources` | 空对象。核对已配置的游戏原件、计数、摘要和字段来源。未部署当前包时比较项为 `null` |
 | `sources.search` | 直接查本机原件。必填 `type` 为 `node_definition` 或 `object`。可选 `query` 最长 128 个字符，`limit` 为 1–100，默认 20 |
@@ -19,6 +20,10 @@
 | `assets.audit` | 例如 `{"type":"sfx","status":"missingLocal","offset":0,"limit":50}`。可选 `verify=true` 全量核验清单声明的本机预览文件 |
 
 以上查询均无需 `session`。原件查询只读已登记的游戏根目录，拒绝 MCP 传入路径。未部署补充包也可查 `data.sources`、`sources.search` 和 `source="editor"` 的节点。损坏包不会触发自动降级。每次原件查询重新核验来源，连续调用期间如 `sourceSha256` 变化，请重新查询。
+
+`visual.bindings` 固定读取插件数据目录下的 `visual-bindings.json`。缺失或损坏时分别返回 `VISUAL_INDEX_MISSING`、`INVALID_VISUAL_INDEX`。传 `{"type":"image","query":"100001","verify":true}` 检索图片并核验本页预览。条目以 `type` 和 `id` 为准，`resourceId`、`resourceKey` 和 `iconPathHash` 含义不同。64 位整数按字符串处理。连续翻页应核对 `indexSha256` 一致。
+
+`previews` 与 `items` 逐条对应。`listed` 表示本机清单中有记录，`verified` 表示文件与清单相符。另有 `notConfigured`、`notApplicable`、`missing`、`mismatch` 和 `unavailable`。预览状态不改变索引中的资源引用。特效编号与 UI 特效编号须分类型查询。
 
 `audio.bindings` 只读取插件数据目录下已核验的 `audio-bindings.json`。缺少索引返回 `AUDIO_INDEX_MISSING`，损坏或不支持的索引返回 `INVALID_AUDIO_INDEX`。传 `{"type":"music","query":"10001"}` 检索音乐，传 `{"type":"sfx","query":"10001"}` 检索同号音效。优先返回完全匹配的资源编号。名称、事件名、事件编号和媒体编号也可检索。`summary` 统计全索引，`total` 统计筛选后的结果。连续翻页时应核对 `indexSha256` 一致。
 

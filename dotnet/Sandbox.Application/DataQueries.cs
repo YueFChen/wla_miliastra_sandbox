@@ -146,6 +146,32 @@ internal static class DataQueries
 
     internal static JsonObject Invoke(string method, JsonObject p, string home)
     {
+        if (method == "visual.bindings")
+        {
+            Keys(p, "type", "query", "offset", "limit", "verify");
+            string? type = String(p, "type"), query = String(p, "query");
+            if (type is not (null or "icon" or "effect" or "object" or "image" or "ui_effect") || query?.Length > 128)
+                throw new BridgeException("INVALID_ARGUMENT", "视觉查询参数无效");
+            int offset = Integer(p, "offset", 0, 0, int.MaxValue), limit = Integer(p, "limit", 20, 1, 100);
+            bool verify = Boolean(p, "verify");
+            string index = Path.Combine(home, "visual-bindings.json");
+            if (!File.Exists(index)) throw new BridgeException("VISUAL_INDEX_MISSING", "视觉绑定索引不存在，请先构建索引。");
+            string current = Path.Combine(home, "data", "current");
+            DataPack? visualPack;
+            try { visualPack = Directory.Exists(current) || File.Exists(current) ? DataPack.LoadSupported(current) : null; }
+            catch (Exception e) when (e is InvalidDataException or IOException or UnauthorizedAccessException or ArgumentException or InvalidOperationException or JsonException)
+            { throw new BridgeException("INVALID_DATA_PACK", "当前数据包无效。"); }
+            try
+            {
+                var visualResult = VisualBindings.Query(index, visualPack, type, query, offset, limit);
+                var data = Json(visualResult)!.AsObject();
+                data["previews"] = Json(VisualPreviews.Inspect(AssetSources.Read(home).Roots,
+                    visualResult.Items.Select(i => new VisualPreviewInput(i.Type, i.Id, i.ResourceId, i.Reference)), verify));
+                return new JsonObject { ["status"] = "ok", ["data"] = data };
+            }
+            catch (Exception e) when (e is InvalidDataException or IOException or UnauthorizedAccessException or ArgumentException or InvalidOperationException or JsonException)
+            { throw new BridgeException("INVALID_VISUAL_INDEX", "视觉绑定索引无效。"); }
+        }
         if (method == "audio.bindings")
         {
             Keys(p, "type", "status", "query", "offset", "limit");

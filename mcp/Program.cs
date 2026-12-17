@@ -46,7 +46,7 @@ if (direct)
     catch (Exception e) { Console.WriteLine(new JsonObject { ["status"] = "error", ["error"] = new JsonObject { ["code"] = "INVALID_ARGUMENT", ["message"] = e.Message } }.ToJsonString()); }
     return;
 }
-string[] tools = ["session.list", "session.open", "session.attach", "session.close", "editor.operations", "editor.transaction", "graph.list", "graph.get", "signal.list", "signal.references", "resource.list", "resource.references", "validation.run", "backup.list", "backup.get", "backup.create", "backup.restore", "editor.invoke", "assets.search", "assets.audit", "data.status", "data.sources", "audio.bindings", "sources.search", "node.definition", .. (allowOnline ? new[] { "online.sessions", "online.invoke" } : [])];
+string[] tools = ["session.list", "session.open", "session.attach", "session.close", "editor.operations", "editor.transaction", "graph.list", "graph.get", "signal.list", "signal.references", "resource.list", "resource.references", "validation.run", "backup.list", "backup.get", "backup.create", "backup.restore", "editor.invoke", "assets.search", "assets.audit", "data.status", "data.sources", "audio.bindings", "visual.bindings", "sources.search", "node.definition", .. (allowOnline ? new[] { "online.sessions", "online.invoke" } : [])];
 JsonObject Tool(string name)
 {
     var properties = new JsonObject();
@@ -57,7 +57,7 @@ JsonObject Tool(string name)
         if (mandatory)
             required.Add(key);
     }
-    if (name is not ("session.list" or "session.open" or "assets.search" or "assets.audit" or "data.status" or "data.sources" or "audio.bindings" or "sources.search" or "node.definition" or "online.sessions" or "editor.operations"))
+    if (name is not ("session.list" or "session.open" or "assets.search" or "assets.audit" or "data.status" or "data.sources" or "audio.bindings" or "visual.bindings" or "sources.search" or "node.definition" or "online.sessions" or "editor.operations"))
         Add("session", "string", name == "online.invoke" ? "在线会话 token" : "副本宿主会话 ID", true);
     if (name == "session.open")
     {
@@ -111,6 +111,23 @@ JsonObject Tool(string name)
         properties["id"]!["maxLength"] = 32;
         Add("source", "string", "数据来源，默认 pack");
         properties["source"]!["enum"] = new JsonArray("pack", "editor");
+    }
+    if (name == "visual.bindings")
+    {
+        Add("type", "string", "资源类型");
+        properties["type"]!["enum"] = new JsonArray("icon", "effect", "object", "image", "ui_effect");
+        Add("query", "string", "名称或 ID");
+        properties["query"]!["maxLength"] = 128;
+        Add("offset", "integer", "分页偏移");
+        properties["offset"]!["minimum"] = 0;
+        properties["offset"]!["maximum"] = int.MaxValue;
+        properties["offset"]!["default"] = 0;
+        Add("limit", "integer", "结果数量");
+        properties["limit"]!["minimum"] = 1;
+        properties["limit"]!["maximum"] = 100;
+        properties["limit"]!["default"] = 20;
+        Add("verify", "boolean", "检查预览文件和哈希");
+        properties["verify"]!["default"] = false;
     }
     if (name == "audio.bindings")
     {
@@ -168,6 +185,7 @@ JsonObject Tool(string name)
     string description = name switch
     {
         "audio.bindings" => "只读查询已构建的音频绑定索引。",
+        "visual.bindings" => "只读查询视觉绑定索引和本地预览。",
         "data.status" => "查询当前数据包版本、指纹及各类型数量，无需关卡副本。",
         "data.sources" => "检查已配置游戏的数据来源和当前数据包绑定状态。",
         "sources.search" => "只读检索已配置游戏的节点和预制体。",

@@ -37,6 +37,10 @@ node_defs.json
 *.wem
 *.pck
 audio-bindings.json
+visual-bindings.json
+/ExcelBinOutput/
+/BinOutput/
+/TextMap/
 BeyondAudioSFXExcelConfigData.json
 BeyondAudioMusicLibExcelConfigData.json
 *.zip

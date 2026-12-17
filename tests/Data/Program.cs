@@ -9,6 +9,8 @@ EditorSourceTests.Check();
 AudioSourceTests.Check();
 NativeAudioTests.Check();
 AudioBindingTests.Run();
+VisualBindingTests.Run();
+VisualPreviewTests.Run();
 if (args is ["--sources"])
     return;
 var root = Environment.GetEnvironmentVariable("WLA_DATA_TEST_ROOT") ?? throw new Exception("Set WLA_DATA_TEST_ROOT");

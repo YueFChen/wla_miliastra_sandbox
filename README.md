@@ -2,11 +2,17 @@
 
 [Wonderland Assistant](https://github.com/YueFChen/Wonderland_Assistant) 的 Windows x64 插件，用于管理千星奇域关卡、离线编辑原生节点图、查看资源引用、校验内容、建立快照和恢复关卡。
 
-插件 ID 为 `wla_miliastra_sandbox`。当前开发版本为 **0.2.2**，适配 **国服 7.3.0.49816948**。本项目由社区维护，与 miHoYo / HoYoverse 无隶属关系。
+插件 ID 为 `wla_miliastra_sandbox`。当前开发版本为 **0.2.3**，适配 **国服 7.3.0.49816948**。本项目由社区维护，与 miHoYo / HoYoverse 无隶属关系。
 
 > **致谢**　感谢 [ThaiShangWangQing 和千星沙箱 Plus 的所有贡献者](https://github.com/ThaiShangWangQing/miliastra-sandbox-plus)。本项目直接从原项目 Fork，沿用其离线会话、关卡读写、原生画布增强与校验成果。保留 [原始提交历史](https://github.com/ThaiShangWangQing/miliastra-sandbox-plus/tree/4637f69eaa6d9d349f20aa5a9dbb39c4cb90c9c9)、[MIT 许可和版权声明](LICENSE) 与 [第三方声明](THIRD_PARTY_NOTICES.md)。重构前的 [本地 7.3 适配基线](https://github.com/YueFChen/wla_miliastra_sandbox/tree/0e37e41f1cd4c402d98f07e014010a71bf26e7f7) 可用于版本对照。
 
-## 0.2.2 · 音频绑定
+## 0.2.3 · 图像、特效与对象绑定
+
+在「数据与素材 → 图像与特效」查询 UI 图片、UI 特效、图标、关卡特效和官方对象。国服 7.3 支持 9,787 条记录，包含 1,730 个图片 ID 的 PNG 路径、196 个 UI 特效 ID 的预制体路径，以及 3,341 个对象的名称来源。MCP 方法为 `visual.bindings`。
+
+使用[图像索引脚本](docs/visual-bindings.md)从本机编辑器原件和固定版本的公开配置生成索引。可选历史预览清单单独核验。仓库不附带原始配置或媒体。
+
+## 音频绑定
 
 用[音频索引脚本](docs/audio-bindings.md)对照两张固定版本的公开配置表与本机游戏包。国服 7.3 实测能为 2,047 条音效和 207 条背景音乐定位媒体，无需已有的试听库。在「数据与素材 → 音频绑定」查看来源、按类型和编号检索，或通过 MCP 调用 `audio.bindings`。索引保存在本机，插件不附带音频或配置表。
 
@@ -45,7 +51,7 @@ $packs = "$env:LOCALAPPDATA/WLA/Packs"
 ./scripts/prepare-data.ps1 -Version 7.3.0.49816948 -FromHistory -Destination "$packs/CN-7.3-history"
 ```
 
-- 本地开发包输出到 `target/wla_miliastra_sandbox-0.2.2-windows-x86_64.wplug`，未签名。构建不会上传或推广版本。
+- 本地开发包输出到 `target/wla_miliastra_sandbox-0.2.3-windows-x86_64.wplug`，未签名。构建不会上传或推广版本。
 - 首次构建使用 `artifacts/runtime`。再次构建时指定新目录，例如 `-Output ./artifacts/runtime-next`。使用同名参数对应的数据准备命令为 `-Runtime ./artifacts/runtime-next`。
 - 例子使用完整 Git 历史进行离线初始化。日常可以用 `-Tables` 指定同版输入，加 `-EditorJson` 从本机重建节点。已有完整原始导出时还可生成目录表。参阅[三种准备方式](docs/pipeline.md)。仅离线表生成脚本使用 Python 3.11+。运行时绑定直接使用随包的 .NET CLI。
 - 插件包不含游戏、完整编辑器、玩家数据或媒体库。开箱可读的目录条目并不保证已有本地试听或预览媒体。

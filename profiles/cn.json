@@ -141,5 +141,26 @@
   "audioSfxTableSha256": "1b94ff07be29a2196af23dfd7c7909b1d3084c919b849fd69db0640d615ffce5",
   "audioMusicTableSha256": "40ae18965b9c8970c495aac855879228dcd468aca459a01188f6d7e085c77aaf",
   "audioIndexSha256": "fee2fda11fdb790bf58b6dc81c58c1b71ca2ff9d3213c22d296d45430428552c",
-  "audioConfigCommit": "663f2f3ea151be236d223b7fc3860df101edfac4"
+  "audioConfigCommit": "663f2f3ea151be236d223b7fc3860df101edfac4",
+  "visualConfigCommit": "663f2f3ea151be236d223b7fc3860df101edfac4",
+  "visualTableSha256": {
+    "BinOutput/Beyond/10239658231003490456.json": "cbef25cc255e8165b43ec10764a93207f0428848e0f37d45534a5c179dc3b1c6",
+    "BinOutput/Beyond/15629267163357694612.json": "167941de12550f30662eaa4edb64ff65ee195c62ab63e743b48a370d3c546af6",
+    "ExcelBinOutput/BeyondCustomUIImageIconExcelConfigData.json": "978ed0de4edb1b89cbfdaf5dfdfd2f75cc1c2b3cd1643bd01940f4303ef92baa",
+    "ExcelBinOutput/BeyondCustomUIImageTagExcelConfigData.json": "222a5649336a31f526180af36a196a9547387d98213aa5aa8d591d2f1640a6b7",
+    "ExcelBinOutput/BeyondCustomUIImageTypeExcelConfigData.json": "e3a34dd1d21d48191f72714185c90654c81f5bade88a880962a96605b84a26a4",
+    "ExcelBinOutput/BeyondEffectExcelConfigData.json": "cd825879ea4a8add801ff62cfe5498b7c4b16269e52c93c68cccbfc21af8bcb3",
+    "ExcelBinOutput/BeyondEffectTagExcelConfigData.json": "651a09267b3f22c8a3d782657a274bf387418e87b259e20c00c833568dba2a6d",
+    "ExcelBinOutput/BeyondGadgetListExcelConfigData.json": "3092247dcb7734d8ce40cf62615a409cc152a95387d39fe9c8b3beecdb920e3d",
+    "ExcelBinOutput/BeyondIconCategoryExcelConfigData.json": "766d7fc3939771ec202227cb38d6c7fcac28580329dcec011b3173f531220f28",
+    "ExcelBinOutput/BeyondIconExcelConfigData.json": "d6ea04b0ac81de810bc9a5dd716cd246497d0feee63ea18e2a9158eac7b39ced",
+    "ExcelBinOutput/BeyondNpcPrefabAppearanceExcelConfigData.json": "2b4215e76aa1b68c337f51c7792729c11ac7949faf99c4b2ec237d6380f5dc4a",
+    "ExcelBinOutput/BeyondOfficialEntityExcelConfigData.json": "c171e890efb389fe7795609ce5322a4e3161220ee08e4e89cfa69b662d55622f",
+    "ExcelBinOutput/BeyondUIEffectCategoryExcelConfigData.json": "d76f32b0b75f250fced3aa8d29e90d68dc63e125fe0ee4cfb9ee7e3b877d76c4",
+    "ExcelBinOutput/BeyondUIEffectExcelConfigData.json": "082056588625959d507d29123a41ca8ba99d80682936fdf287c57011f759d2bf",
+    "ExcelBinOutput/BeyondUIEffectTagExcelConfigData.json": "c0c43441d34cee1ff8e579685986c66cbabdb075631682db498dac2c071f39d8",
+    "TextMap/TextMap_MediumCHS.json": "fdfaba76a406fd19eb9ee14184d158f74e412508d613cca9ffd36736bc55d89a",
+    "TextMap/TextMapCHS.json": "ed5db1ac801d70ebeb171058d4294b8f3492a5e5fae336d43acd9fdbd176b668"
+  },
+  "visualIndexSha256": "c3bba55f85cf6ea145dd27e75b3fb546c95a9b5688e7fc9f0182cf514adcad74"
 }

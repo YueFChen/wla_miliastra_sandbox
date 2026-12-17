@@ -5,7 +5,11 @@ using Miliastra.Data;
 
 try
 {
-    if (args is ["index-audio", var gameRoot, var excelDirectory, var outputFile])
+    if (args is ["index-visual", var visualGame, var configRoot, var visualOutput])
+        Print(VisualBindings.Build(visualGame, configRoot, visualOutput));
+    else if (args is ["query-visual", var visualIndex])
+        Print(VisualBindings.Query(visualIndex, null));
+    else if (args is ["index-audio", var gameRoot, var excelDirectory, var outputFile])
         Print(AudioBindings.Build(gameRoot, excelDirectory, outputFile));
     else if (args is ["query-audio", var indexFile])
         Print(AudioBindings.Query(indexFile, null));
@@ -64,7 +68,7 @@ try
         Diff(previous, current);
     else
     {
-        Console.Error.WriteLine("index-audio <game-root> <excel-directory> <new-output-file> | query-audio <index-file> | inspect-audio <game-root> [sfx-root] | inspect-game <game-root> [approved-pack] | " +
+        Console.Error.WriteLine("index-visual <game-root> <config-root> <new-output-file> | query-visual <index-file> | index-audio <game-root> <excel-directory> <new-output-file> | query-audio <index-file> | inspect-audio <game-root> [sfx-root] | inspect-game <game-root> [approved-pack] | " +
             "source-node <game-root> <id> | source-object <game-root> <id> | bind-game <game-root> <supplement-pack> <new-destination> | " +
             "import <source-dir> <new-pack-dir> <version> | validate <pack-dir> | " +
             "validate-supported <pack-dir> | search <pack-dir> [type] [query] | " +

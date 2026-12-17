@@ -43,6 +43,14 @@ function Get-Digest([string]$File) { (Get-FileHash -LiteralPath $File -Algorithm
 if ($Canvas -and (Get-Process -Name BeyondEditor,YuanShen -ErrorAction SilentlyContinue)) {
     throw 'An editor or game session is already open.'
 }
+if ($Canvas) {
+    $profile = Join-Path $Runtime 'canvas/editor-profile.json'
+    $editor = Join-Path $HomeRoot 'editor/BeyondEditor.dll'
+    $check = & (Join-Path $Runtime 'NativeSession.exe') --check-editor $editor $profile
+    if ($LASTEXITCODE -ne 0 -or !($check | ConvertFrom-Json).compatible) {
+        throw 'The native session cannot use the installed editor profile.'
+    }
+}
 $level = (Get-Item -LiteralPath $Source).FullName
 $original = Get-Digest $level
 $copy = (Invoke-Operation workspace.create @{levelPath=$level}).data.levelPath

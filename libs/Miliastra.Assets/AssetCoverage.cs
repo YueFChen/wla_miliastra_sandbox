@@ -35,7 +35,7 @@ public static class AssetSourceConfig
             using var json = JsonDocument.Parse(File.ReadAllBytes(configPath));
             foreach (var entry in json.RootElement.EnumerateObject())
             {
-                if (entry.Name is not ("sfx" or "music" or "image" or "ui_effect"))
+                if (entry.Name is not ("sfx" or "music" or "image" or "ui_effect" or "editor_images"))
                 {
                     warnings.Add("忽略未知资源类型：" + entry.Name);
                     continue;

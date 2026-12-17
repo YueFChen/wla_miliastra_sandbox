@@ -39,3 +39,22 @@
 .audio-evidence { padding:8px 0; }
 .audio-evidence summary { cursor:pointer; }
 .audio-media { padding:10px; margin:8px 0; background:#8881; border-radius:8px; }
+.visual-bindings,
+.visual-bindings * {
+  min-width: 0;
+}
+.visual-bindings .audio-evidence,
+.visual-bindings .audio-item {
+  overflow-wrap: anywhere;
+}
+.visual-check {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0.6rem 0;
+}
+.visual-check input {
+  width: auto;
+  flex: 0 0 auto;
+  margin: 0;
+}

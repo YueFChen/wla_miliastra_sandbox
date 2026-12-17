@@ -11,6 +11,9 @@ public static class SupportedProfile
     public static string HistoryPackSha256 => Get("historyPackSha256");
     public static bool Supports(string version, string hash) => version == Version &&
         (hash == PackSha256 || hash == HistoryPackSha256);
+    public static string VisualConfigCommit => Get("visualConfigCommit");
+    public static string VisualIndexSha256 => Get("visualIndexSha256");
+    public static IReadOnlyDictionary<string, string> VisualTableSha256 => Profile.GetProperty("visualTableSha256").EnumerateObject().ToDictionary(x => x.Name, x => x.Value.GetString() ?? throw new InvalidDataException("Invalid visual table hash"), StringComparer.Ordinal);
     public static string AudioConfigCommit => Get("audioConfigCommit");
     public static string AudioSourceSha256 => Get("audioSourceSha256");
     public static string AudioSfxTableSha256 => Get("audioSfxTableSha256");

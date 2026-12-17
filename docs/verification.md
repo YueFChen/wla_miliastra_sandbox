@@ -34,6 +34,19 @@ python -I -B -X utf8 tests/Integration/check_editor_sources.py --runtime $runtim
 
 新建独立 WLA 数据目录，第一次只传 `gamePath` 给 `environment.setup`，核对原件可查、当前包未就绪。使用历史包或首选包部署后再查 `data.sources`，三项比较均应为真。再次只传相同的游戏目录时应复用当前版本，保留先前的来源记录。
 
+## 图像与特效
+
+按[图像与特效说明](visual-bindings.md)生成 `$visualIndex`，将 `$configRoot` 设为相同的离线输入根。下面的 MCP 验收覆盖参数限制、损坏和缺失索引、无运行包查询、损坏运行包、全部 9,787 条记录的分页与类型隔离。数据测试还会独立重建索引、核对超出 JavaScript 安全整数范围的资源键并检查预览核验失败路径。
+
+```powershell
+python -I -B -X utf8 tests/Integration/check_visual_bindings.py --runtime $runtime --index $visualIndex --pack $preferredPack
+$env:WLA_TEST_VISUAL_GAME = $gameRoot
+$env:WLA_TEST_VISUAL_CONFIG = $configRoot
+$env:WLA_TEST_VISUAL_DIR = $testRoot
+$env:WLA_TEST_VISUAL_PACK = $preferredPack
+dotnet run --project tests/Data/Data.Tests.csproj -- --sources
+```
+
 ## 音频绑定
 
 先按[索引说明](audio-bindings.md)生成 `$index`。在真实 MCP 下核对无索引、索引被改动、未配包和已配包的行为。单独设置以下环境变量后运行 `--sources`，可从原件再生成一次索引并核对指纹。不要把原始表、游戏包或生成的索引放进仓库。
@@ -59,7 +72,7 @@ dotnet run --project tests/Data/Data.Tests.csproj -- --sources
 ./tests/Integration/Invoke-SessionChecks.ps1 -Runtime $runtime -HomeRoot $homeRoot -Source $source -Canvas
 ```
 
-画布测试前退出游戏和编辑器。脚本先核对会话复用、保存内容的校验、备份和事务预演，再创建一张实体图，写入 16 个新增服务端节点。带 `-Canvas` 时还会打开 WPF、定位节点、校验、保存、核对 PNG 摘要。随后关闭并重开，预演和执行恢复，核对所有初始文件哈希与来源 GIL。
+画布测试前退出游戏和编辑器。带 `-Canvas` 时，脚本先用原生会话程序读取含有图像配置校验表的完整版本配置，核对本机编辑器 DLL 的兼容性。脚本随后核对会话复用、保存内容的校验、备份和事务预演，再创建一张实体图，写入 16 个新增服务端节点。带 `-Canvas` 时还会打开 WPF、定位节点、校验、保存、核对 PNG 摘要。随后关闭并重开，预演和执行恢复，核对所有初始文件哈希与来源 GIL。
 
 ## WLA 安装与交接
 

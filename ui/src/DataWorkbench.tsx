@@ -1,3 +1,4 @@
+import { VisualBindings } from "./VisualBindings.tsx";
 import { AudioBindings } from "./AudioBindings.tsx";
 import { LocalSources } from "./LocalSources.tsx";
 import React, { useState } from "react";
@@ -177,7 +178,15 @@ export function DataWorkbench() {
       <h2>数据与素材</h2>
       <p>查询版本资料、检查本地覆盖并对比数据包，无需打开关卡。</p>
       <div className="actions">
-        {["本机原件", "搜索", "音频绑定", "覆盖统计", "版本对比", "数据状态"].map((t) => (
+        {[
+          "本机原件",
+          "搜索",
+          "音频绑定",
+          "图像与特效",
+          "覆盖统计",
+          "版本对比",
+          "数据状态",
+        ].map((t) => (
           <button
             key={t}
             className={tab === t ? "active" : ""}
@@ -200,6 +209,7 @@ export function DataWorkbench() {
       </div>
       {tab === "本机原件" && <LocalSources />}
       {tab === "音频绑定" && <AudioBindings />}
+      {tab === "图像与特效" && <VisualBindings />}
       {error && (
         <div className="error" role="alert">
           {error}

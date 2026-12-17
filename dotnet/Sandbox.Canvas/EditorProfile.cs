@@ -1,5 +1,4 @@
 using System.IO;
-using System.Text.Json;
 internal static class EditorProfile
 {
     // The portable updater invokes the same versioned assembly as the startup hook.
@@ -19,8 +18,7 @@ internal static class EditorProfile
         stream.CopyTo(buffer);
         return buffer.ToArray();
     }
-    private static readonly Dictionary<string, string> Values = JsonSerializer.Deserialize<Dictionary<string, string>>(
-        ProfileBytes)!;
+    private static readonly EditorCompatibility.ProfileValues Values = new(ProfileBytes);
     internal static string Get(string key) => Values[key];
     internal static object? Graph(object? canvas)
     {

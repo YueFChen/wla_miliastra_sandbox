@@ -26,11 +26,19 @@ internal static class DataQueryTests
         if (listed.Any(x => x?["name"]?.ToString() == "data.compare"))
             throw new Exception("MCP exposed data.compare");
         JsonNode Tool(string name) => listed.Single(x => x?["name"]?.ToString() == name)!;
-        foreach (string name in new[] { "data.status", "data.sources", "audio.bindings", "sources.search", "node.definition", "assets.search", "assets.audit" })
+        foreach (string name in new[] { "data.status", "data.sources", "audio.bindings", "visual.bindings", "sources.search", "node.definition", "assets.search", "assets.audit" })
             if (Tool(name)["description"]!.ToString().Contains("仅操作已登记工作副本") ||
             Tool(name)["inputSchema"]!["properties"]!["session"] != null)
                 throw new Exception("Query tool claims a workspace is required");
         var audio = Tool("audio.bindings")["inputSchema"]!;
+        var visual = Tool("visual.bindings")["inputSchema"]!;
+        if (visual["additionalProperties"]?.GetValue<bool>() != false || visual["required"]!.AsArray().Count != 0 ||
+            visual["properties"]!["type"]!["enum"]!.AsArray().Count != 5 ||
+            visual["properties"]!["query"]!["maxLength"]!.GetValue<int>() != 128 ||
+            visual["properties"]!["offset"]!["minimum"]!.GetValue<int>() != 0 ||
+            visual["properties"]!["limit"]!["default"]!.GetValue<int>() != 20 ||
+            visual["properties"]!["verify"]!["default"]!.GetValue<bool>() != false)
+            throw new Exception("Incorrect visual schema");
         if (audio["additionalProperties"]?.GetValue<bool>() != false || audio["required"]!.AsArray().Count != 0 ||
             audio["properties"]!["type"]!["enum"]!.AsArray().Count != 2 ||
             audio["properties"]!["status"]!["enum"]!.AsArray().Count != 3 ||
@@ -68,6 +76,14 @@ internal static class DataQueryTests
             Environment.SetEnvironmentVariable("WLA_SANDBOX_HOME", isolated);
             var bridge = new Bridge(false, isolated);
             foreach (var (method, args, code) in new[] {
+                ("visual.bindings", new JsonObject { ["path"] = "x" }, "INVALID_ARGUMENT"),
+                ("visual.bindings", new JsonObject { ["type"] = "sfx" }, "INVALID_ARGUMENT"),
+                ("visual.bindings", new JsonObject { ["query"] = new string('x', 129) }, "INVALID_ARGUMENT"),
+                ("visual.bindings", new JsonObject { ["offset"] = -1 }, "INVALID_ARGUMENT"),
+                ("visual.bindings", new JsonObject { ["limit"] = 0 }, "INVALID_ARGUMENT"),
+                ("visual.bindings", new JsonObject { ["limit"] = 101 }, "INVALID_ARGUMENT"),
+                ("visual.bindings", new JsonObject { ["verify"] = "true" }, "INVALID_ARGUMENT"),
+                ("visual.bindings", new JsonObject(), "VISUAL_INDEX_MISSING"),
                 ("audio.bindings", new JsonObject { ["path"] = "x" }, "INVALID_ARGUMENT"),
                 ("audio.bindings", new JsonObject { ["type"] = "image" }, "INVALID_ARGUMENT"),
                 ("audio.bindings", new JsonObject { ["status"] = "bad" }, "INVALID_ARGUMENT"),
@@ -89,6 +105,13 @@ internal static class DataQueryTests
                 }
                 catch (BridgeException e) when (e.Code == code) { }
             }
+            File.WriteAllText(Path.Combine(isolated, "visual-bindings.json"), "{}");
+            try
+            {
+                await bridge.InvokeAsync("visual.bindings", new JsonObject());
+                throw new Exception("Invalid visual index accepted");
+            }
+            catch (BridgeException e) when (e.Code == "INVALID_VISUAL_INDEX") { }
         }
         finally { Environment.SetEnvironmentVariable("WLA_SANDBOX_HOME", oldHome); if (Directory.Exists(isolated)) Directory.Delete(isolated, true); }
         string? root = Environment.GetEnvironmentVariable("WLA_DATA_TEST_ROOT");

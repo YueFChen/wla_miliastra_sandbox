@@ -29,7 +29,7 @@ $editorJson = Join-Path $gameRoot 'BeyondAssets/BeyondAssistEditor/Resource/Json
 & $prepare -Version $version -ExcelRoot $excelRoot -OfficialPrefabs $prefabs -EditorJson $editorJson -Destination "$packs/CN-7.3-raw"
 ```
 
-编辑器内的中文节点文件无法代替外部 Excel 配置导出。该映射只适用已审核的 7.3 输入。当前完整实测使用三张已核验表和编辑器原件，Excel 入口另用合成样本覆盖，不据此声称已从本机游戏目录生成全部数据。
+编辑器内的中文节点文件无法代替外部 Excel 配置导出。该映射只适用已审核的 7.3 输入。0.2.3 已用[固定提交](https://github.com/DimbreathBot/AnimeGameData/tree/663f2f3ea151be236d223b7fc3860df101edfac4)的 12 张 Excel 表、两份中文文本及本机节点、预制体原件跑通此流程。生成的四张表与首选包逐字节相同。所需的 Excel 表见 [Get-RawHashes](../scripts/prepare-data.ps1)。[图像与特效索引](visual-bindings.md)只取自身需要的配置，和完整运行包分别生成。
 
 ## 从历史快照初始化
 

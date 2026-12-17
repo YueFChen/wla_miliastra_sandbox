@@ -5,9 +5,40 @@ using System.Text.Json;
 
 internal static class EditorCompatibility
 {
+    // Read individual bindings as strings; unrelated profile entries may be structured JSON.
+    internal sealed class ProfileValues
+    {
+        private readonly Dictionary<string, JsonElement> values;
+        internal ProfileValues(byte[] bytes)
+        {
+            using var document = JsonDocument.Parse(bytes);
+            if (document.RootElement.ValueKind != JsonValueKind.Object)
+                throw new InvalidDataException("Editor profile must be an object");
+            values = new Dictionary<string, JsonElement>(StringComparer.Ordinal);
+            foreach (var property in document.RootElement.EnumerateObject())
+                if (!values.TryAdd(property.Name, property.Value.Clone()))
+                    throw new InvalidDataException("Duplicate editor profile key: " + property.Name);
+        }
+        internal string this[string key] => TryGetValue(key, out var value)
+            ? value : throw new KeyNotFoundException("Unknown editor profile key: " + key);
+        internal bool TryGetValue(string key, out string value)
+        {
+            if (!values.TryGetValue(key, out var element))
+            {
+                value = null!;
+                return false;
+            }
+            if (element.ValueKind != JsonValueKind.String)
+                throw new InvalidDataException("Editor profile binding must be a string: " + key);
+            value = element.GetString()!;
+            return true;
+        }
+        internal string? GetValueOrDefault(string key) => TryGetValue(key, out var value) ? value : null;
+    }
+
     internal static int Check(string dll, string profile, bool requireCoordinateExtent = false)
     {
-        var config = JsonSerializer.Deserialize<Dictionary<string, string>>(File.ReadAllBytes(profile))!;
+        var config = new ProfileValues(File.ReadAllBytes(profile));
         using var stream = File.OpenRead(dll);
         using var pe = new PEReader(stream);
         var md = pe.GetMetadataReader();

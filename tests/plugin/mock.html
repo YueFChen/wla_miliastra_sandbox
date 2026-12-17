@@ -35,7 +35,7 @@
       switch (m.method) {
         case "environment.get":
           data = {
-            version: "0.2.2",
+            version: "0.2.3",
             home: "C:/Sandbox",
             editorReady: true,
             editorVersion: "7.3",
@@ -139,6 +139,62 @@
             };
           }
           break;
+        case "visual.bindings": {
+          const types = ["image", "ui_effect", "icon", "effect", "object"];
+          const all = Array.from({ length: 75 }, (_, i) => ({
+            type: types[i % 5],
+            id: String(1000 + i),
+            name: `示例素材 ${i + 1}`,
+            nameSource: "resourcePath",
+            category: "示例分类",
+            tags: ["示例标签"],
+            resourceId: String(2000 + i),
+            resourceKey: "18446744073709551615",
+            assetPath: "Assets/Example/sample.png",
+            guid: "mock-guid",
+            width: 128,
+            height: 128,
+            modelId: i % 5 === 4 ? "3001" : null,
+            iconSource: i % 5 === 4 ? "group" : null,
+            iconSourceId: i % 5 === 4 ? "1004" : null,
+          }));
+          const params = m.params || {};
+          const found = all.filter(
+            (x) =>
+              (!params.type || x.type === params.type) &&
+              (!params.query ||
+                JSON.stringify(x)
+                  .toLowerCase()
+                  .includes(params.query.toLowerCase())),
+          );
+          const offset = params.offset || 0;
+          const items = found.slice(offset, offset + (params.limit || 20));
+          data = {
+            version: "7.3",
+            sourceSha256: "mock-source",
+            indexSha256: "mock-index",
+            configCommit: "mock-commit",
+            summary: types.map((type) => ({
+              type,
+              total: all.filter((x) => x.type === type).length,
+              named: 15,
+              iconPaths: 0,
+              resourceIds: 15,
+            })),
+            total: found.length,
+            offset,
+            items,
+            previews: items.map((x) => ({
+              type: x.type,
+              id: x.id,
+              state: params.verify ? "verified" : "listed",
+              name: "历史预览",
+              source: "imageCatalog",
+              sha256: params.verify ? "mock-sha256" : null,
+            })),
+          };
+          break;
+        }
         case "audio.bindings": {
           const all = Array.from({ length: 45 }, (_, i) => ({
             type: i % 2 ? "music" : "sfx",

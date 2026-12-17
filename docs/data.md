@@ -34,6 +34,10 @@ $tool = './artifacts/runtime/Miliastra.Data.Cli.exe'
 
 差异报告覆盖已映射的资源字段和[节点定义](node-diff.md)。用 CLI 的完整报告查看增删明细。在 WLA 直接选择基线目录可查看摘要。
 
+## 图像与特效
+
+`visual.bindings` 读取[五类资源索引](visual-bindings.md)。该索引可独立生成，其中的图片和 UI 特效与原有运行包条目按类型区分。运行包、音频和图像索引的计数有交集，不能相加作为资源总数。可在下方配置中另加 `editor_images` 指向已有的编辑器图片导出目录。
+
 ## 音频绑定
 
 可以独立[建立音频索引](audio-bindings.md)。`audio.bindings` 查的是已验证的事件与媒体对应关系。`assets.audit` 核对的是本机已有的试听、预览和元数据。一个音效可以已确定媒体位置，同时仍缺少试听 WAV。
