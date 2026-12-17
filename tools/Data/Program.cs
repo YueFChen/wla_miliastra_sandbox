@@ -1,10 +1,31 @@
 using System.Text.Json;
+using System.Globalization;
 using Miliastra.Assets;
 using Miliastra.Data;
 
 try
 {
-    if (args is ["import", var source, var destination, var version])
+    if (args.Length is 2 or 3 && args[0] == "inspect-audio")
+        Print(AudioSourceAudit.Inspect(args[1], args.ElementAtOrDefault(2)));
+    else if (args.Length is 2 or 3 && args[0] == "inspect-game")
+        Print(EditorBinding.Inspect(EditorSources.Load(args[1]), args.Length == 3 ? EditorBinding.LoadSupplement(args[2]) : null));
+    else if (args is ["source-node", var nodeGame, var sourceNode])
+        Print(NodeCatalog.Parse(EditorSources.Load(nodeGame).NodeJson).Find(sourceNode) ?? throw new InvalidDataException("Unknown node ID"));
+    else if (args is ["source-object", var objectGame, var sourceObject])
+    {
+        var sources = EditorSources.Load(objectGame);
+        if (!long.TryParse(sourceObject, NumberStyles.None, CultureInfo.InvariantCulture, out var id) || !sources.Prefabs.TryGetValue(id, out var prefab))
+            throw new InvalidDataException("Unknown object ID");
+        Print(new
+        {
+            prefab.Id,
+            prefab.Kind,
+            prefab.ModelId
+        });
+    }
+    else if (args is ["bind-game", var bindGame, var supplement, var bindDestination])
+        Print(EditorBinding.Bind(EditorSources.Load(bindGame), EditorBinding.LoadSupplement(supplement), bindGame, supplement, bindDestination));
+    else if (args is ["import", var source, var destination, var version])
         Import(source, destination, version);
     else if (args is ["validate", var directory])
         Describe(DataPack.Load(directory));
@@ -39,7 +60,9 @@ try
         Diff(previous, current);
     else
     {
-        Console.Error.WriteLine("import <source-dir> <new-pack-dir> <version> | validate <pack-dir> | " +
+        Console.Error.WriteLine("inspect-audio <game-root> [sfx-root] | inspect-game <game-root> [approved-pack] | " +
+            "source-node <game-root> <id> | source-object <game-root> <id> | bind-game <game-root> <supplement-pack> <new-destination> | " +
+            "import <source-dir> <new-pack-dir> <version> | validate <pack-dir> | " +
             "validate-supported <pack-dir> | search <pack-dir> [type] [query] | " +
             "search-local <sfx|music|image> <catalog-root> [query] | diff <old-pack> <new-pack> | " +
             "node <pack> <id> | audit <pack> <asset-sources.json> [--verify]");

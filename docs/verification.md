@@ -10,6 +10,7 @@ pnpm build:ui
 cargo fmt --check
 cargo clippy --locked --all-targets -- -D warnings
 dotnet run --project tests/Data/Data.Tests.csproj -- --architecture
+dotnet run --project tests/Data/Data.Tests.csproj -- --sources
 python -B -X utf8 -m unittest discover -s tests/Pipeline
 dotnet run --project tests/Protocol/Protocol.csproj
 ```
@@ -17,6 +18,21 @@ dotnet run --project tests/Protocol/Protocol.csproj
 协议测试在当前用户下使用临时副本、命名管道和临时回环端口，验证关闭会话、路径限制、GIA 职业图和依赖、请求鉴权及取消。符号链接创建可能受本机权限限制，检查输出里的跳过标记。前端 [隔离样例](../tests/plugin/README.md) 使用模拟数据，适合核对页面排版和交互。真实插件安装另验。
 
 上述架构测试检查引用方向、版本一致性和嵌入配置。Python 测试从合成样本生成表和节点，检查模型错配等错误。设好 `WLA_DATA_TEST_ROOT` 后重新运行协议测试，增加真实版本包和素材查询检查。完整数据回归另需可对照的 7.2、7.3 两份包，见[数据测试](data.md#本机回归)。对比时分别记录每类数量，避免把图标、图片、音效和音乐中的同号资源合并。
+
+## 原件与部署
+
+仅设置 `WLA_TEST_GAME` 即可用 `--sources` 检查本机节点、预制体与模型。另设 `WLA_TEST_AUDIO_GAME` 才读取本机音频包，可用 `WLA_TEST_SFX` 对照音效条目。未设置实机参数时仅检查合成输入和路径限制。
+
+在仓库根目录执行以下命令。两个测试根均使用全新目录。`--verify-rejection` 会在系统临时目录复制必要的输入子集，并在副本上测试植入额外文件、修改内容及同时更新本地清单的拒绝路径。
+
+```powershell
+$cliData = Join-Path $runtime 'Miliastra.Data.Cli.exe'
+python -I -B -X utf8 tests/Integration/check_editor_sources.py --runtime $runtime --game-root $gameRoot --verify-rejection $preferredPack
+./tests/Pipeline/binding.ps1 -GameRoot $gameRoot -HistoryPack $historyPack -PreferredPack $preferredPack -Cli $cliData -TestRoot $bindingRoot
+./tests/Pipeline/setup.ps1 -GameRoot $gameRoot -DataPack $historyPack -NextDataPack $preferredPack -Runtime $runtime -TestRoot $setupRoot
+```
+
+新建独立 WLA 数据目录，第一次只传 `gamePath` 给 `environment.setup`，核对原件可查、当前包未就绪。使用历史包或首选包部署后再查 `data.sources`，三项比较均应为真。再次只传相同的游戏目录时应复用当前版本，保留先前的来源记录。
 
 ## 原生测试
 
@@ -36,7 +52,7 @@ dotnet run --project tests/Protocol/Protocol.csproj
 
 ```powershell
 $id = 'wla_miliastra_sandbox'
-& $cli --data-dir $testRoot plugins install "$PWD/target/$id-0.2.0-windows-x86_64.wplug" --yes
+& $cli --data-dir $testRoot plugins install "$PWD/target/$id-0.2.1-windows-x86_64.wplug" --yes
 & $cli --data-dir $testRoot plugins enable $id --yes
 $settings = @{gamePath=$gameRoot; dataPack=$pack} | ConvertTo-Json -Compress
 & $cli --data-dir $testRoot plugins call $id environment.setup --input-json $settings --yes --timeout-ms 900000
@@ -46,6 +62,8 @@ $settings = @{gamePath=$gameRoot; dataPack=$pack} | ConvertTo-Json -Compress
 核对返回的 `editorReady`、`dataReady` 和安装目录。通过 `./tests/Integration/Invoke-PluginChecks.ps1 -Cli $cli -DataRoot $testRoot -Source $source` 检查部署后的真实插件调用。使用已知包含节点的样本时，可追加 `-Canvas -Family $family -GraphId $graphId -NodeId $nodeId` 验证 WLA 打开和定位。用桌面入口建立关卡副本，依次检查会话、图列表、备份选择、恢复预演和素材查询。只在副本上测试写入。停用和重启后复核原有数据。
 
 ## 7.3 覆盖范围
+
+- 0.2.1 使用 4,175 个本机输入，在全新 WLA 目录中只设置游戏路径即可查原件。两份已审 7.3 补充包生成的四张表均与首选包逐字节相同。测试包括重复部署、切换中断后的恢复、拒绝被修改的输入以及拒绝在游戏目录生成候选。音频对照范围见[原件核验](editor-sources.md#只读音频核对)。
 
 - 四份本机样本合计 18 张普通图、12 张已挂载职业图、97 处图内信号引用。独立读取 GIL，比对 MCP 图记录、JSON 原生字节和 GIA 主图字节。职业图另测一次导入、重编号与挂载隔离。
 - 一份含 36 个 Lua 文件的关卡离线校验为 10 项通过、19 项信息、6 项当次离线检查无法确认。原生测试完成 16 个节点的创建与保存，并在恢复后逐个核对 GIL、Lua 与工作副本清单。

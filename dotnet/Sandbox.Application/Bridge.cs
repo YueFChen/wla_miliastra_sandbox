@@ -252,6 +252,8 @@ public sealed class Bridge(bool trusted, string? workspace = null, bool online =
             case "assets.search":
             case "assets.audit":
             case "data.status":
+            case "data.sources":
+            case "sources.search":
             case "node.definition":
                 return DataQueries.Invoke(method, p, Home);
             case "graph.get":

@@ -26,7 +26,7 @@ internal static class DataQueryTests
         if (listed.Any(x => x?["name"]?.ToString() == "data.compare"))
             throw new Exception("MCP exposed data.compare");
         JsonNode Tool(string name) => listed.Single(x => x?["name"]?.ToString() == name)!;
-        foreach (string name in new[] { "data.status", "node.definition", "assets.search", "assets.audit" })
+        foreach (string name in new[] { "data.status", "data.sources", "sources.search", "node.definition", "assets.search", "assets.audit" })
             if (Tool(name)["description"]!.ToString().Contains("仅操作已登记工作副本") ||
             Tool(name)["inputSchema"]!["properties"]!["session"] != null)
                 throw new Exception("Query tool claims a workspace is required");
@@ -41,7 +41,10 @@ internal static class DataQueryTests
             auditSchema["verify"]?["default"]?.GetValue<bool>() != false ||
             auditSchema["type"]?["enum"]?.AsArray().Count != 4 ||
             auditSchema["status"]?["enum"]?.AsArray().Count != 4 ||
-            Tool("node.definition")["inputSchema"]?["properties"]?["id"]?["maxLength"]?.GetValue<int>() != 32)
+            Tool("node.definition")["inputSchema"]?["properties"]?["id"]?["maxLength"]?.GetValue<int>() != 32 ||
+            Tool("node.definition")["inputSchema"]?["properties"]?["source"]?["enum"]?.AsArray().Count != 2 ||
+            Tool("sources.search")["inputSchema"]?["properties"]?["limit"]?["maximum"]?.GetValue<int>() != 100 ||
+            Tool("data.sources")["inputSchema"]?["properties"]?.AsObject().Count != 0)
             throw new Exception("Incorrect MCP query schema");
         Console.WriteLine("Sessionless MCP tool descriptions and schemas passed");
     }
@@ -49,6 +52,29 @@ internal static class DataQueryTests
     internal static async Task Check()
     {
         await CheckToolList();
+        string isolated = Path.Combine(Path.GetTempPath(), "wla-source-query-" + Guid.NewGuid().ToString("N"));
+        string? oldHome = Environment.GetEnvironmentVariable("WLA_SANDBOX_HOME");
+        try
+        {
+            Directory.CreateDirectory(isolated);
+            Environment.SetEnvironmentVariable("WLA_SANDBOX_HOME", isolated);
+            var bridge = new Bridge(false, isolated);
+            foreach (var (method, args, code) in new[] {
+                ("data.sources", new JsonObject { ["path"] = "x" }, "INVALID_ARGUMENT"),
+                ("sources.search", new JsonObject { ["type"] = "object", ["path"] = "x" }, "INVALID_ARGUMENT"),
+                ("sources.search", new JsonObject { ["type"] = "object", ["limit"] = 101 }, "INVALID_ARGUMENT"),
+                ("data.sources", new JsonObject(), "SOURCE_UNAVAILABLE"),
+                ("node.definition", new JsonObject { ["id"] = "1", ["source"] = "editor" }, "SOURCE_UNAVAILABLE") })
+            {
+                try
+                {
+                    await bridge.InvokeAsync(method, args);
+                    throw new Exception("Expected query failure");
+                }
+                catch (BridgeException e) when (e.Code == code) { }
+            }
+        }
+        finally { Environment.SetEnvironmentVariable("WLA_SANDBOX_HOME", oldHome); if (Directory.Exists(isolated)) Directory.Delete(isolated, true); }
         string? root = Environment.GetEnvironmentVariable("WLA_DATA_TEST_ROOT");
         if (string.IsNullOrEmpty(root))
         {

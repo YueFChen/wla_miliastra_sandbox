@@ -2,15 +2,15 @@
 
 [Wonderland Assistant](https://github.com/YueFChen/Wonderland_Assistant) 的 Windows x64 插件，用于管理千星奇域关卡、离线编辑原生节点图、查看资源引用、校验内容、建立快照和恢复关卡。
 
-插件 ID 为 `wla_miliastra_sandbox`。当前开发版本为 **0.2.0**，适配 **国服 7.3.0.49816948**。本项目由社区维护，与 miHoYo / HoYoverse 无隶属关系。
+插件 ID 为 `wla_miliastra_sandbox`。当前开发版本为 **0.2.1**，适配 **国服 7.3.0.49816948**。本项目由社区维护，与 miHoYo / HoYoverse 无隶属关系。
 
 > **致谢**　感谢 [ThaiShangWangQing 和千星沙箱 Plus 的所有贡献者](https://github.com/ThaiShangWangQing/miliastra-sandbox-plus)。本项目直接从原项目 Fork，沿用其离线会话、关卡读写、原生画布增强与校验成果。保留 [原始提交历史](https://github.com/ThaiShangWangQing/miliastra-sandbox-plus/tree/4637f69eaa6d9d349f20aa5a9dbb39c4cb90c9c9)、[MIT 许可和版权声明](LICENSE) 与 [第三方声明](THIRD_PARTY_NOTICES.md)。重构前的 [本地 7.3 适配基线](https://github.com/YueFChen/wla_miliastra_sandbox/tree/0e37e41f1cd4c402d98f07e014010a71bf26e7f7) 可用于版本对照。
 
-## 0.2.0 的数据与素材
+## 0.2.1 · 从本机游戏目录读取节点和预制体
 
-在「数据与素材」中可直接查节点、查看本机素材覆盖情况，或与另一份版本包对比。查询均可在打开关卡前完成。原生图标、关卡特效、UI 图片、UI 特效分别编目。音效和音乐按各自编号核对本机整理的清单。
+在「环境与资料」选择国服游戏根目录并准备环境。打开「数据与素材 → 本机原件」可直接核验来源、按中文名或编号查节点、按预制体或模型编号找对象。只读查询无需关卡、补充包、额外媒体库或 Python。
 
-7.3 的 832 个节点可从本机编辑器重建。与历史快照相比，重建版补全了节点 337 的中文名。两份包均经过整包校验。详见[数据准备](docs/pipeline.md)和[节点对比](docs/node-diff.md)。
+完整编辑仍需同版补充包提供对象名称、图标和基础目录。已部署 0.2.0 数据的用户重新准备环境即可复用现有包。部署会从本机重建节点定义、预制体主体、对象类型和可确认的模型编号，保存来源记录。详见[原件与补充包](docs/editor-sources.md)和[数据准备](docs/pipeline.md)。
 
 ## 从一份副本开始
 
@@ -41,9 +41,9 @@ $packs = "$env:LOCALAPPDATA/WLA/Packs"
 ./scripts/prepare-data.ps1 -Version 7.3.0.49816948 -FromHistory -Destination "$packs/CN-7.3-history"
 ```
 
-- 本地开发包输出到 `target/wla_miliastra_sandbox-0.2.0-windows-x86_64.wplug`，未签名。构建不会上传或推广版本。
+- 本地开发包输出到 `target/wla_miliastra_sandbox-0.2.1-windows-x86_64.wplug`，未签名。构建不会上传或推广版本。
 - 首次构建使用 `artifacts/runtime`。再次构建时指定新目录，例如 `-Output ./artifacts/runtime-next`。使用同名参数对应的数据准备命令为 `-Runtime ./artifacts/runtime-next`。
-- 例子使用完整 Git 历史进行离线初始化。日常可以用 `-Tables` 指定同版输入，加 `-EditorJson` 从本机重建节点。已有完整原始导出时还可生成目录表。参阅[三种准备方式](docs/pipeline.md)。使用 Python 生成器时需要 Python 3.11 或更新版本。
+- 例子使用完整 Git 历史进行离线初始化。日常可以用 `-Tables` 指定同版输入，加 `-EditorJson` 从本机重建节点。已有完整原始导出时还可生成目录表。参阅[三种准备方式](docs/pipeline.md)。仅离线表生成脚本使用 Python 3.11+。运行时绑定直接使用随包的 .NET CLI。
 - 插件包不含游戏、完整编辑器、玩家数据或媒体库。开箱可读的目录条目并不保证已有本地试听或预览媒体。
 
 ## 能力与边界

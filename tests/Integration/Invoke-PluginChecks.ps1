@@ -34,6 +34,20 @@ if ($Canvas -and (!$Family -or !$GraphId -or !$NodeId)) { throw 'Supply Family, 
 if ($Canvas -and (Get-Process BeyondEditor,YuanShen -ErrorAction SilentlyContinue)) { throw 'Close the game and editor first' }
 $state=(Invoke-PluginCall environment.get).data
 if (!$state.dataReady -or !$state.editorReady) {throw 'Prepare the editor and data pack in the isolated WLA installation first'}
+$sourceData=(Invoke-PluginCall data.sources).data
+if (!$sourceData.sourceSha256 -or !$sourceData.nodeDataMatches -or !$sourceData.modelDataMatches -or !$sourceData.prefabBodiesMatch) {
+    throw 'Active data does not match local editor sources'
+}
+$native=(Invoke-PluginCall sources.search @{type='object';query='10003001';limit=1}).data
+if ($native.items[0].modelId -ne 20001224 -or $native.sourceSha256 -ne $sourceData.sourceSha256) {
+    throw 'Game-source prefab search mismatch'
+}
+$sourceNode=(Invoke-PluginCall node.definition @{id='337';source='editor'}).data
+$packedNode=(Invoke-PluginCall node.definition @{id='337'}).data
+if (!$sourceNode.node.name -or $sourceNode.node.name -ne $packedNode.node.name) {
+    throw 'Pack and editor disagree on node 337'
+}
+"Verified $($sourceData.inputFiles) editor inputs, node and prefab lookups."
 $useCanvas=$Canvas
 $file=(Get-Item -LiteralPath $Source).FullName; $inputHash=(Get-FileHash $file).Hash; $which=(Invoke-PluginCall workspace.create @{levelPath=$file}).data.levelPath; if ($file -eq $which -or (Get-FileHash $which).Hash -ne $inputHash) {throw 'copy failure'}
  "CLI copy OK"

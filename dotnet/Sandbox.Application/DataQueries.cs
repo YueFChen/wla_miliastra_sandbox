@@ -38,8 +38,120 @@ internal static class DataQueries
             return b;
         throw new BridgeException("INVALID_ARGUMENT", key + " 必须是布尔值");
     }
+    private sealed record SourceItem(string Id, string Type, string? Name, int? Kind,
+        long? ModelId, IReadOnlyList<long>? GraphFamilies);
+    private sealed record SourceSearch(string Type, string Query, int Limit);
+
+    private static EditorSources LoadEditorSources(string home)
+    {
+        try
+        {
+            string pathFile = Path.Combine(home, "game-path.txt");
+            if ((File.GetAttributes(pathFile) & FileAttributes.ReparsePoint) != 0)
+                throw new InvalidDataException("Linked path file");
+            FileIdentity.RequireSingleLink(pathFile);
+            return EditorSources.Load(File.ReadAllText(pathFile).Trim());
+        }
+        catch (Exception e) when (e is InvalidDataException or IOException or UnauthorizedAccessException or ArgumentException or InvalidOperationException or JsonException or BridgeException)
+        {
+            throw new BridgeException("SOURCE_UNAVAILABLE", "无法读取已配置的游戏数据，请检查游戏目录和安装完整性。");
+        }
+    }
+
+    private static JsonObject InspectSources(JsonObject parameters, string home)
+    {
+        Keys(parameters);
+        var sources = LoadEditorSources(home);
+        string current = Path.Combine(home, "data", "current");
+        DataPack? baseline;
+        try
+        {
+            baseline = Directory.Exists(current) || File.Exists(current) ? DataPack.LoadSupported(current) : null;
+        }
+        catch (Exception e) when (e is InvalidDataException or IOException or UnauthorizedAccessException or ArgumentException or InvalidOperationException or JsonException)
+        {
+            throw new BridgeException("INVALID_DATA_PACK", "当前数据包无效，请重新部署已核验的数据包。");
+        }
+        return new()
+        {
+            ["status"] = "ok",
+            ["data"] = Json(EditorBinding.Inspect(sources, baseline))
+        };
+    }
+
+    private static SourceSearch ParseSourceSearch(JsonObject parameters)
+    {
+        Keys(parameters, "type", "query", "limit");
+        string? type = String(parameters, "type");
+        string query = String(parameters, "query") ?? "";
+        if (type is not ("node_definition" or "object") || query.Length > 128)
+            throw new BridgeException("INVALID_ARGUMENT", "查询类型或内容无效");
+        return new(type, query, Integer(parameters, "limit", 20, 1, 100));
+    }
+
+    private static JsonObject SearchSources(JsonObject parameters, string home)
+    {
+        var search = ParseSourceSearch(parameters);
+        var sources = LoadEditorSources(home);
+        IEnumerable<SourceItem> candidates = search.Type == "node_definition"
+            ? NodeCatalog.Parse(sources.NodeJson).Nodes.Select(node =>
+                new SourceItem(node.Id, search.Type, node.Name, null, null, node.GraphFamilies))
+            : sources.Prefabs.Values.Select(prefab =>
+                new SourceItem(prefab.Id.ToString(System.Globalization.CultureInfo.InvariantCulture), search.Type,
+                    null, prefab.Kind, prefab.ModelId, null));
+        var matching = candidates.Where(item =>
+            item.Id.Contains(search.Query, StringComparison.OrdinalIgnoreCase) ||
+            (item.Name?.Contains(search.Query, StringComparison.OrdinalIgnoreCase) ?? false) ||
+            (item.ModelId?.ToString(System.Globalization.CultureInfo.InvariantCulture).Contains(search.Query, StringComparison.OrdinalIgnoreCase) ?? false)).ToArray();
+        var items = matching.OrderByDescending(item => item.Id == search.Query)
+            .ThenBy(item => item.Id, StringComparer.Ordinal).Take(search.Limit);
+        return new()
+        {
+            ["status"] = "ok",
+            ["data"] = new JsonObject
+            {
+                ["version"] = sources.EditorVersion,
+                ["sourceSha256"] = sources.SourceSha256,
+                ["total"] = matching.Length,
+                ["items"] = Json(items)
+            }
+        };
+    }
+
+    private static string NodeId(JsonObject parameters)
+    {
+        var id = String(parameters, "id");
+        if (string.IsNullOrWhiteSpace(id) || id.Length > 32)
+            throw new BridgeException("INVALID_ARGUMENT", "缺少 id");
+        return id;
+    }
+
+    private static JsonObject EditorNode(JsonObject parameters, string home)
+    {
+        Keys(parameters, "id", "source");
+        string id = NodeId(parameters);
+        var sources = LoadEditorSources(home);
+        var node = NodeCatalog.Parse(sources.NodeJson).Find(id) ?? throw new BridgeException("NOT_FOUND", "节点不存在");
+        return new()
+        {
+            ["status"] = "ok",
+            ["data"] = new JsonObject
+            {
+                ["version"] = sources.EditorVersion,
+                ["sourceSha256"] = sources.SourceSha256,
+                ["node"] = Json(node)
+            }
+        };
+    }
+
     internal static JsonObject Invoke(string method, JsonObject p, string home)
     {
+        if (method == "data.sources")
+            return InspectSources(p, home);
+        if (method == "sources.search")
+            return SearchSources(p, home);
+        if (method == "node.definition" && String(p, "source") == "editor")
+            return EditorNode(p, home);
         var pack = DataPack.LoadSupported(Path.Combine(home, "data", "current"));
         JsonObject result = new()
         {
@@ -54,10 +166,10 @@ internal static class DataQueries
         }
         else if (method == "node.definition")
         {
-            Keys(p, "id");
-            var id = String(p, "id");
-            if (string.IsNullOrWhiteSpace(id) || id.Length > 32)
-                throw new BridgeException("INVALID_ARGUMENT", "缺少 id");
+            Keys(p, "id", "source");
+            if (String(p, "source") is not (null or "pack"))
+                throw new BridgeException("INVALID_ARGUMENT", "数据来源无效");
+            var id = NodeId(p);
             var node = NodeCatalog.Parse(pack.Files["node_defs.json"]).Find(id) ?? throw new BridgeException("NOT_FOUND", "节点不存在");
             result["node"] = Json(node);
         }

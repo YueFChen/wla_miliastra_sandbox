@@ -6,6 +6,7 @@ public static class SupportedProfile
 {
     private static readonly JsonElement Profile = Read();
     public static string Version => Get("dataVersion");
+    public static string EditorSourceSha256 => Get("editorSourceSha256");
     public static string PackSha256 => Get("dataPackSha256");
     public static string HistoryPackSha256 => Get("historyPackSha256");
     public static bool Supports(string version, string hash) => version == Version &&

@@ -1,3 +1,4 @@
+import { LocalSources } from "./LocalSources.tsx";
 import React, { useState } from "react";
 import { host, type BridgeReply } from "./api.ts";
 import {
@@ -27,7 +28,7 @@ interface Pin {
   typeCode?: number;
   complete: boolean;
 }
-interface Node {
+export interface Node {
   id: string;
   name?: string;
   graphFamilies: number[];
@@ -82,7 +83,7 @@ interface Data {
   warnings?: { type: string; message: string }[];
   node?: Node;
 }
-function NodeDetail({ node }: { node: Node }) {
+export function NodeDetail({ node }: { node: Node }) {
   return (
     <section className="node-detail">
       <h3>
@@ -175,7 +176,7 @@ export function DataWorkbench() {
       <h2>数据与素材</h2>
       <p>查询版本资料、检查本地覆盖并对比数据包，无需打开关卡。</p>
       <div className="actions">
-        {["搜索", "覆盖统计", "版本对比", "数据状态"].map((t) => (
+        {["本机原件", "搜索", "覆盖统计", "版本对比", "数据状态"].map((t) => (
           <button
             key={t}
             className={tab === t ? "active" : ""}
@@ -196,6 +197,7 @@ export function DataWorkbench() {
           </button>
         ))}
       </div>
+      {tab === "本机原件" && <LocalSources />}
       {error && (
         <div className="error" role="alert">
           {error}

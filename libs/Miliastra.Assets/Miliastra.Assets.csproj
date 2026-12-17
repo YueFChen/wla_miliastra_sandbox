@@ -5,6 +5,9 @@
     <Nullable>enable</Nullable>
   </PropertyGroup>
   <ItemGroup>
+    <InternalsVisibleTo Include="Data.Tests" />
+  </ItemGroup>
+  <ItemGroup>
     <ProjectReference Include="../Miliastra.Data/Miliastra.Data.csproj" />
   </ItemGroup>
 </Project>

@@ -63,6 +63,8 @@ fn dispatch(
         "assets.search",
         "assets.audit",
         "data.status",
+        "data.sources",
+        "sources.search",
         "data.compare",
         "node.definition",
     ];

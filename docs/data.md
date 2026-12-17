@@ -2,6 +2,10 @@
 
 `Miliastra.Data` 读取版本数据，`Miliastra.Assets` 在此基础上接入可选的本机素材。两个库与 CLI 都能脱离 WLA、WPF 和关卡运行。使用方式见[准备版本包](pipeline.md)。
 
+## 从游戏目录读取
+
+设置本机游戏路径后，可直接读取编辑器原件。完整环境部署以本机原件和已审补充包生成版本包，附带 `source-record.json`，记录本机来源、补充包、目标包三个摘要。详见[原件核验和音频检查](editor-sources.md)。可选资源清单及其 AI 标签不会进入原生定义。
+
 ## 文件与索引
 
 `%WLA_SANDBOX_HOME%/data/current/` 内的 `manifest.json` 列出四份输入的 SHA-256 与整包摘要。`DataPack.Load` 校验清单、版本格式、文件集合和摘要，允许分析候选包。宿主用 `LoadSupported` 额外核对版本与整包指纹。来源声明与数据一致性需要独立核对。

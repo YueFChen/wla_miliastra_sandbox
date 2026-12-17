@@ -63,11 +63,54 @@ if($replaceEditor){
  foreach($key in $files.Keys){$destination=Join-Path $editorStage $key;[IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($destination))|Out-Null;Copy-Item -LiteralPath (Join-Path $source $key) -Destination $destination}
  if(!(Test-Tree $editorStage)){throw "编辑器副本校验失败：$stageRoot"}
 }
-if($DataPack){
- [IO.Directory]::CreateDirectory($dataStage)|Out-Null
- foreach($name in @('manifest.json','BaseCatalog.pb','EntityCatalog.tsv','OfficialObjects.pb','node_defs.json')){Copy-Item -LiteralPath (Join-Path $dataSource $name) -Destination (Join-Path $dataStage $name)}
- if(!(Test-Data $validator $dataStage)){throw "数据包副本校验失败：$stageRoot"}
- $effectiveData=$dataStage
+$replaceData=$false
+if($effectiveData){
+ # A verified current pack with the same inspected source needs no new stage.
+ $reuseCurrent=$false
+ if(!$DataPack -and (Test-Path -LiteralPath (Join-Path $current 'source-record.json') -PathType Leaf)){
+  $inspect=[Diagnostics.ProcessStartInfo]::new()
+  $inspect.FileName=$validator
+  $inspect.Arguments='inspect-game "'+$game+'" "'+$current+'"'
+  $inspect.UseShellExecute=$false
+  $inspect.CreateNoWindow=$true
+  $inspect.RedirectStandardOutput=$true
+  $inspect.RedirectStandardError=$true
+  $process=[Diagnostics.Process]::Start($inspect)
+  try{
+   $output=$process.StandardOutput.ReadToEndAsync()
+   $errors=$process.StandardError.ReadToEndAsync()
+   $process.WaitForExit()
+   if($process.ExitCode -ne 0){throw '游戏数据来源检查失败，未更改现有数据。'}
+   $inspection=$output.Result|ConvertFrom-Json
+   try{
+    $oldRecord=Get-Content -LiteralPath (Join-Path $current 'source-record.json') -Raw -Encoding UTF8|ConvertFrom-Json
+    $reuseCurrent=!!$oldRecord.sourceSha256 -and $oldRecord.sourceSha256 -eq $inspection.sourceSha256 -and
+     $inspection.nodeDataMatches -eq $true -and $inspection.prefabBodiesMatch -eq $true -and $inspection.modelDataMatches -eq $true
+   }catch{$reuseCurrent=$false}
+  }finally{$process.Dispose()}
+ }
+ if(!$reuseCurrent){
+  # bind-game creates a new destination; never overlay a previous pack.
+  $start=[Diagnostics.ProcessStartInfo]::new()
+  $start.FileName=$validator
+  $start.Arguments='bind-game "'+$game+'" "'+$effectiveData+'" "'+$dataStage+'"'
+  $start.UseShellExecute=$false
+  $start.CreateNoWindow=$true
+  $start.RedirectStandardOutput=$true
+  $start.RedirectStandardError=$true
+  $process=[Diagnostics.Process]::Start($start)
+  try{
+   $output=$process.StandardOutput.ReadToEndAsync()
+   $errors=$process.StandardError.ReadToEndAsync()
+   $process.WaitForExit()
+   if($process.ExitCode -ne 0){throw '游戏数据绑定失败，未更改现有数据。'}
+  }finally{$process.Dispose()}
+  if(!(Test-Data $validator $dataStage) -or !(Test-Path -LiteralPath (Join-Path $dataStage 'source-record.json') -PathType Leaf)){
+   throw '绑定后的数据包校验失败，未更改现有数据。'
+  }
+  $replaceData=$true
+  $effectiveData=$dataStage
+ }
 }
 $replaceNode=$false
 if($effectiveData){
@@ -78,7 +121,12 @@ if($effectiveData){
   $replaceNode=$true
  }
 }
-[IO.File]::WriteAllText($pathStage,$game,[Text.UTF8Encoding]::new($false))
+$replacePath=$true
+if(Test-Path -LiteralPath $pathFile -PathType Leaf){
+ $existingPath=[IO.File]::ReadAllText($pathFile).Trim()
+ if($existingPath.Equals($game,[StringComparison]::OrdinalIgnoreCase)){$replacePath=$false}
+}
+if($replacePath){[IO.File]::WriteAllText($pathStage,$game,[Text.UTF8Encoding]::new($false))}
 # Preserve old values until every switch has succeeded. Reverse the exact moves on failure.
 $undo=New-Object System.Collections.ArrayList
 function Switch-Item([string]$staged,[string]$destination,[string]$label){
@@ -89,14 +137,19 @@ function Switch-Item([string]$staged,[string]$destination,[string]$label){
 }
 try{
  if($replaceEditor){Switch-Item $editorStage $target 'editor'}
- if($DataPack){[IO.Directory]::CreateDirectory($dataRoot)|Out-Null;Switch-Item $dataStage $current 'data'}
+ if($replaceData){[IO.Directory]::CreateDirectory($dataRoot)|Out-Null;Switch-Item $dataStage $current 'data'}
  if($replaceNode){[IO.Directory]::CreateDirectory($nodeDirectory)|Out-Null;Switch-Item $nodeStage $nodeTarget 'node'}
- Switch-Item $pathStage $pathFile 'path'
+ if($replacePath){Switch-Item $pathStage $pathFile 'path'}
 }catch{
  $failure=$_
  $rollbackErrors=New-Object System.Collections.ArrayList
  for($index=$undo.Count-1;$index -ge 0;$index--){$step=$undo[$index];try{Move-Item -LiteralPath $step.from -Destination $step.to -ErrorAction Stop}catch{[void]$rollbackErrors.Add($_.Exception.Message)}}
  if($rollbackErrors.Count){throw "部署失败：$failure；恢复失败，保留备份 $stageRoot：$($rollbackErrors -join '; ')"}
  throw "部署失败，已恢复原值，保留工作目录 $stageRoot：$failure"
+}
+# Preserve any previous values and unexpected files; only an empty stage may be removed.
+if(!((Get-Item -LiteralPath $stageRoot -Force).Attributes -band [IO.FileAttributes]::ReparsePoint) -and
+   !(Get-ChildItem -LiteralPath $stageRoot -Force | Select-Object -First 1)){
+ Remove-Item -LiteralPath $stageRoot
 }
 [pscustomobject]@{editor=$target;gamePath=$game;version=$profile.testedVersion}

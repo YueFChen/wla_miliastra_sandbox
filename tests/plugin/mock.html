@@ -84,6 +84,61 @@
             ],
           };
           break;
+        case "data.sources":
+          data = {
+            gameVersion: "7.3",
+            editorVersion: "7.3",
+            sourceSha256: "mock-source-sha256",
+            inputFiles: 4175,
+            nodes: 832,
+            nativeKeys: 951,
+            prefabs: 3341,
+            models: 3338,
+            baselineSha256: null,
+            nodeDataMatches: null,
+            prefabBodiesMatch: null,
+            modelDataMatches: null,
+            fields: [
+              { name: "node_definitions", source: "editor" },
+              { name: "prefab_bodies", source: "editor" },
+              { name: "object_types", source: "editor" },
+              { name: "model_ids", source: "editor" },
+              { name: "model_defaults", source: "supplement" },
+              { name: "object_names", source: "supplement" },
+              { name: "object_icons", source: "supplement" },
+              { name: "base_catalog", source: "supplement" },
+            ],
+          };
+          break;
+        case "sources.search":
+          {
+            const rows =
+              m.params.type === "object"
+                ? [
+                    { id: "2001", type: "object", kind: 1, modelId: 3001 },
+                    { id: "2002", type: "object", kind: 1, modelId: null },
+                  ]
+                : [
+                    {
+                      id: "1001",
+                      type: "node_definition",
+                      name: "示例节点",
+                      graphFamilies: [20004],
+                    },
+                  ];
+            const found = rows.filter(
+              (item) =>
+                !m.params.query ||
+                JSON.stringify(item).includes(m.params.query),
+            );
+            data = {
+              version: "7.3",
+              sourceSha256: "mock-source-sha256",
+              total: found.length,
+              items: found.slice(0, m.params.limit || 50),
+            };
+          }
+          break;
         case "assets.search":
           data = {
             version: "7.3",

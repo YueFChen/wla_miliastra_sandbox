@@ -3,8 +3,12 @@ using Miliastra.Assets;
 ArchitectureTests.Check();
 if (args is ["--architecture"])
     return;
-if (args.Length != 0)
-    throw new ArgumentException("Expected no arguments or --architecture");
+if (args.Length != 0 && args is not ["--sources"])
+    throw new ArgumentException("Expected no arguments, --architecture, or --sources");
+EditorSourceTests.Check();
+AudioSourceTests.Check();
+if (args is ["--sources"])
+    return;
 var root = Environment.GetEnvironmentVariable("WLA_DATA_TEST_ROOT") ?? throw new Exception("Set WLA_DATA_TEST_ROOT");
 var old = DataPack.Load(Path.Combine(root, "previous"));
 var now = DataPack.Load(Path.Combine(root, "current"));
