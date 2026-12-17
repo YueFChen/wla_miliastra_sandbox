@@ -11,6 +11,9 @@
     <NuGetAudit>false</NuGetAudit>
     <AssemblyName>OfflineCanvas</AssemblyName>
     <AssemblyName Condition="'$(GameEditor)' == 'true'">MiliastraGameCanvas73</AssemblyName>
+    <!-- Keep the two builds' FileListAbsolute.txt separate. MSBuild removes stale
+         outputs from the previous build when both variants share an obj folder. -->
+    <IntermediateOutputPath Condition="'$(GameEditor)' == 'true'">$(BaseIntermediateOutputPath)$(Configuration)\GameEditor\</IntermediateOutputPath>
   </PropertyGroup>
   <ItemGroup>
     <Compile Remove="HookRouter\**" />

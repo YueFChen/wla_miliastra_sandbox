@@ -279,7 +279,9 @@ function Test-Compatibility([string]$Runtime) {
     $profile = Join-Path $CANVAS_OUT 'editor-profile.json'
     $editor = Join-Path $EDITOR_DIR 'BeyondEditor.exe'
     $target = Join-Path $EDITOR_DIR 'BeyondEditor.dll'
-    if (!(Test-Path -LiteralPath $dll) -or !(Test-Path -LiteralPath $profile)) { Write-Note '缺少 OfflineCanvas.dll 或 editor-profile.json，跳过兼容性校验'; return }
+    if (!(Test-Path -LiteralPath $dll -PathType Leaf) -or !(Test-Path -LiteralPath $profile -PathType Leaf)) {
+        Fail '缺少 OfflineCanvas.dll 或 editor-profile.json，无法校验离线画布。请检查两个画布的构建输出。'
+    }
     if (!(Test-Path -LiteralPath $target)) { Fail ('缺少 ' + $target) }
     Write-Step '校验编辑器与 editor-profile.json 的符号绑定'
     $output = & $Runtime $dll '--check-editor' $target $profile 2>&1
