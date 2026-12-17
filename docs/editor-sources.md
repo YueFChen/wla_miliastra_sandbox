@@ -42,7 +42,7 @@ $tool = './artifacts/runtime/Miliastra.Data.Cli.exe'
 
 ## 只读音频核对
 
-这项检查仅在手动运行 CLI 时扫描本机 `YuanShen_Data/StreamingAssets/AudioAssets/BeyondUGC` 下对应的音频包。可选的 `$sfxRoot` 是包含 `catalog.json` 的本机音效目录。
+0.2.2 起可用[音频绑定](audio-bindings.md)按事件查证曲目和音效的媒体位置。下文的独立内容扫描用于交叉比对，仅在手动运行 CLI 时扫描本机 `YuanShen_Data/StreamingAssets/AudioAssets/BeyondUGC` 下对应的音频包。可选的 `$sfxRoot` 是包含 `catalog.json` 的本机音效目录。
 
 ```powershell
 & $tool inspect-audio $gameRoot

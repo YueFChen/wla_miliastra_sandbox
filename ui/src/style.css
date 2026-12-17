@@ -32,3 +32,10 @@
 .source-search { display:grid; grid-template-columns:minmax(150px,1fr) minmax(200px,2fr) auto; align-items:end; gap:12px; }
 .source-search label,.source-search .actions { margin:12px 0; }
 @media(max-width:600px) { .source-facts { grid-template-columns:repeat(2,minmax(0,1fr)); } .source-search { grid-template-columns:1fr; gap:0; } .source-groups div { grid-template-columns:1fr; gap:4px; } }
+.audio-bindings,.audio-item,.audio-evidence,.audio-media { min-width:0; overflow-wrap:anywhere; }
+.audio-filters { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%, 180px),1fr)); gap:0 12px; }
+.audio-item { padding:14px 0; border-bottom:1px solid #8885; }
+.audio-item p,.audio-evidence p { margin:6px 0 12px; }
+.audio-evidence { padding:8px 0; }
+.audio-evidence summary { cursor:pointer; }
+.audio-media { padding:10px; margin:8px 0; background:#8881; border-radius:8px; }

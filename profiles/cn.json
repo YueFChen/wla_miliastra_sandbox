@@ -136,5 +136,10 @@
   "onlineContext": "RPcLh495jFnJhsO8n8dx/qQY955s8a51",
   "onlineLevel": "xojMqF9dcVqZVFMkdBbt/kAp9NKiuEEs",
   "onlineUid": "xojMqF9dcVqZVFMkdBbt/eMS9Nc4df57",
-  "onlineLua": "jaw5vQ977bd28KPwQPlX/eqB9Nekrb03"
+  "onlineLua": "jaw5vQ977bd28KPwQPlX/eqB9Nekrb03",
+  "audioSourceSha256": "a9e618c57ed6ae69d54e1c04c785a3077097a93d532e07fb8e7443e277f15073",
+  "audioSfxTableSha256": "1b94ff07be29a2196af23dfd7c7909b1d3084c919b849fd69db0640d615ffce5",
+  "audioMusicTableSha256": "40ae18965b9c8970c495aac855879228dcd468aca459a01188f6d7e085c77aaf",
+  "audioIndexSha256": "fee2fda11fdb790bf58b6dc81c58c1b71ca2ff9d3213c22d296d45430428552c",
+  "audioConfigCommit": "663f2f3ea151be236d223b7fc3860df101edfac4"
 }

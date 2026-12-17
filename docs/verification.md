@@ -34,6 +34,21 @@ python -I -B -X utf8 tests/Integration/check_editor_sources.py --runtime $runtim
 
 新建独立 WLA 数据目录，第一次只传 `gamePath` 给 `environment.setup`，核对原件可查、当前包未就绪。使用历史包或首选包部署后再查 `data.sources`，三项比较均应为真。再次只传相同的游戏目录时应复用当前版本，保留先前的来源记录。
 
+## 音频绑定
+
+先按[索引说明](audio-bindings.md)生成 `$index`。在真实 MCP 下核对无索引、索引被改动、未配包和已配包的行为。单独设置以下环境变量后运行 `--sources`，可从原件再生成一次索引并核对指纹。不要把原始表、游戏包或生成的索引放进仓库。
+
+```powershell
+python -I -B -X utf8 tests/Integration/check_audio_bindings.py --runtime $runtime --index $index --pack $preferredPack
+$env:WLA_TEST_BINDINGS_GAME = $gameRoot
+$env:WLA_TEST_BINDINGS_EXCEL = $excelDir
+$env:WLA_TEST_BINDINGS_DIR = $testRoot
+$env:WLA_TEST_BINDINGS_PACK = $preferredPack
+dotnet run --project tests/Data/Data.Tests.csproj -- --sources
+```
+
+7.3 本机测试覆盖两种同号资源、按事件或媒体编号查找、分页、原始音频片段完整性、额外候选、错误父级引用和索引篡改。固定提交下载与离线输入均生成同一份索引。独立核对 2,254 个事件的播放动作、声音或音轨、媒体编号、包名、位置、长度和内容摘要，结果一致。
+
 ## 原生测试
 
 设置 `$runtime` 为发布目录、`$homeRoot` 为已通过环境部署的插件数据目录、`$source` 为一份数字文件名的非生产样本。需测试配套脚本时，将同版外部 Lua 放在关卡同级 `external_lua_file/`。测试通过可信本机入口另建副本，保留副本和测试日志供核查。

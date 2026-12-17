@@ -30,7 +30,7 @@ flowchart TD
 
 `Miliastra.Data.EditorSources` 限定本机游戏根目录、版本、清单和文件集合，在解析前核对整体摘要。`EditorNodeReader` 负责节点键、引脚字段及中文文本，`EditorPrefabReader` 负责预制体编号、类型与已核实的模型字段。两者不加载历史表。`EditorBinding` 负责比较、合并受支持的补充字段，并验证生成包。CLI 与 WLA 部署走同一套逻辑。旧 Python 脚本可对独立导出做交叉验证，插件不启动 Python。
 
-`Miliastra.Assets.AudioSourceAudit` 在显式请求时核对本机音频包和可选的 WEM 摘要。为避免每次搜索读取数 GB 媒体，这项检查仅由数据 CLI 触发。`assets.audit` 继续用于独立的本地清单与预览核验。
+`Miliastra.Assets.NativeAudioIndex` 读取本机音频包的事件图和媒体目录。`AudioBindings` 负责校验外部配置与本机音频包、生成固定版本的[音频绑定索引](audio-bindings.md)并按条件查询。生成索引时由 CLI 调用库读取音频包。WLA 与 MCP 的 `audio.bindings` 只查本机快照，可选用同版数据补充名称。`AudioSourceAudit` 另提供基于 WEM 摘要的独立交叉检查。`assets.audit` 继续用于独立的本地清单与预览核验。
 
 ## 版本和部署
 

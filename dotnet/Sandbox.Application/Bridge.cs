@@ -252,6 +252,7 @@ public sealed class Bridge(bool trusted, string? workspace = null, bool online =
             case "assets.search":
             case "assets.audit":
             case "data.status":
+            case "audio.bindings":
             case "data.sources":
             case "sources.search":
             case "node.definition":

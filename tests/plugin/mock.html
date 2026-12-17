@@ -35,7 +35,7 @@
       switch (m.method) {
         case "environment.get":
           data = {
-            version: "0.2.0",
+            version: "0.2.2",
             home: "C:/Sandbox",
             editorReady: true,
             editorVersion: "7.3",
@@ -139,6 +139,88 @@
             };
           }
           break;
+        case "audio.bindings": {
+          const all = Array.from({ length: 45 }, (_, i) => ({
+            type: i % 2 ? "music" : "sfx",
+            id: String(Math.floor(i / 2) + 1),
+            name: `示例音频 ${i + 1}`,
+            eventName: `event_sample_${i}`,
+            eventId: 10000 + i,
+            status: ["bound", "ambiguous", "unresolved"][i % 3],
+            isComplete: i % 3 !== 2,
+            media:
+              i % 3 === 2
+                ? []
+                : [
+                    {
+                      mediaId: 20000 + i,
+                      package: "示例.pck",
+                      offset: 1024,
+                      length: 512,
+                      languageId: 0,
+                      sha256: "mock-media-sha256",
+                      source: "mock",
+                      actionId: 123,
+                      soundId: i % 2 ? null : 456,
+                      trackId: i % 2 ? 789 : null,
+                    },
+                    ...(i % 3 === 1
+                      ? [
+                          {
+                            mediaId: 30000 + i,
+                            package: "示例候选.pck",
+                            offset: 2048,
+                            length: 256,
+                            languageId: 0,
+                            sha256: "mock-candidate-sha256",
+                            source: "mock",
+                            actionId: 124,
+                            soundId: i % 2 ? null : 457,
+                            trackId: i % 2 ? 790 : null,
+                          },
+                        ]
+                      : []),
+                  ],
+          }));
+          const summary = ["sfx", "music"].map((type) => {
+            const rows = all.filter((x) => x.type === type);
+            return {
+              type,
+              total: rows.length,
+              bound: rows.filter((x) => x.status === "bound").length,
+              ambiguous: rows.filter((x) => x.status === "ambiguous").length,
+              unresolved: rows.filter((x) => x.status === "unresolved").length,
+            };
+          });
+          const params = m.params || {};
+          const found = all.filter(
+            (x) =>
+              (!params.type || x.type === params.type) &&
+              (!params.status || x.status === params.status) &&
+              (!params.query ||
+                [
+                  x.id,
+                  x.name,
+                  x.eventName,
+                  String(x.eventId),
+                  ...x.media.map((y) => String(y.mediaId)),
+                ].some((v) =>
+                  v.toLowerCase().includes(params.query.toLowerCase()),
+                )),
+          );
+          const offset = params.offset || 0;
+          data = {
+            version: "7.3",
+            sourceSha256: "mock-source",
+            indexSha256: "mock-index",
+            configCommit: "mock-commit",
+            summary,
+            total: found.length,
+            offset,
+            items: found.slice(offset, offset + (params.limit || 20)),
+          };
+          break;
+        }
         case "assets.search":
           data = {
             version: "7.3",

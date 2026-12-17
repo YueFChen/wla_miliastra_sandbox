@@ -146,6 +146,24 @@ internal static class DataQueries
 
     internal static JsonObject Invoke(string method, JsonObject p, string home)
     {
+        if (method == "audio.bindings")
+        {
+            Keys(p, "type", "status", "query", "offset", "limit");
+            string? type = String(p, "type"), status = String(p, "status"), query = String(p, "query");
+            if (type is not (null or "sfx" or "music") || status is not (null or "bound" or "ambiguous" or "unresolved") || query?.Length > 128)
+                throw new BridgeException("INVALID_ARGUMENT", "音频查询参数无效");
+            int offset = Integer(p, "offset", 0, 0, int.MaxValue), limit = Integer(p, "limit", 20, 1, 100);
+            string index = Path.Combine(home, "audio-bindings.json");
+            if (!File.Exists(index)) throw new BridgeException("AUDIO_INDEX_MISSING", "音频绑定索引不存在，请先构建索引。");
+            string current = Path.Combine(home, "data", "current");
+            DataPack? audioPack;
+            try { audioPack = Directory.Exists(current) || File.Exists(current) ? DataPack.LoadSupported(current) : null; }
+            catch (Exception e) when (e is InvalidDataException or IOException or UnauthorizedAccessException or ArgumentException or InvalidOperationException or JsonException)
+            { throw new BridgeException("INVALID_DATA_PACK", "当前数据包无效。"); }
+            try { return new JsonObject { ["status"] = "ok", ["data"] = Json(AudioBindings.Query(index, audioPack, type, status, query, offset, limit)) }; }
+            catch (Exception e) when (e is InvalidDataException or IOException or UnauthorizedAccessException or ArgumentException or InvalidOperationException or JsonException)
+            { throw new BridgeException("INVALID_AUDIO_INDEX", "音频绑定索引无效。"); }
+        }
         if (method == "data.sources")
             return InspectSources(p, home);
         if (method == "sources.search")

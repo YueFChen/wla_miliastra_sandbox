@@ -35,6 +35,10 @@ node_defs.json
 *.bak
 *.wav
 *.wem
+*.pck
+audio-bindings.json
+BeyondAudioSFXExcelConfigData.json
+BeyondAudioMusicLibExcelConfigData.json
 *.zip
 *.secret
 *.pfx

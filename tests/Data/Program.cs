@@ -7,6 +7,8 @@ if (args.Length != 0 && args is not ["--sources"])
     throw new ArgumentException("Expected no arguments, --architecture, or --sources");
 EditorSourceTests.Check();
 AudioSourceTests.Check();
+NativeAudioTests.Check();
+AudioBindingTests.Run();
 if (args is ["--sources"])
     return;
 var root = Environment.GetEnvironmentVariable("WLA_DATA_TEST_ROOT") ?? throw new Exception("Set WLA_DATA_TEST_ROOT");

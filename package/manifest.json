@@ -2,7 +2,7 @@
   "manifestVersion": 3,
   "id": "wla_miliastra_sandbox",
   "name": "千星沙箱",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "description": "千星沙箱关卡工作台",
   "icon": "blocks",
   "hostCompatibility": {

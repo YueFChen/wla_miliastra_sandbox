@@ -10,6 +10,7 @@
 
 | 方法 | 参数与用途 |
 |---|---|
+| `audio.bindings` | 查询[音频索引](audio-bindings.md)。可选 `type` 为 `sfx` 或 `music`，`status` 为 `bound`、`ambiguous` 或 `unresolved`。可选 `query` 最长 128 字符，`offset` 从 0 开始，`limit` 为 1–100，默认 20 |
 | `data.sources` | 空对象。核对已配置的游戏原件、计数、摘要和字段来源。未部署当前包时比较项为 `null` |
 | `sources.search` | 直接查本机原件。必填 `type` 为 `node_definition` 或 `object`。可选 `query` 最长 128 个字符，`limit` 为 1–100，默认 20 |
 | `data.status` | 空对象。返回生效版本、整包 SHA-256 和各类记录数 |
@@ -17,7 +18,9 @@
 | `assets.search` | 可选 `type`、`query`、`limit`。例如 `{"type":"ui_effect","limit":10}`，返回元数据 |
 | `assets.audit` | 例如 `{"type":"sfx","status":"missingLocal","offset":0,"limit":50}`。可选 `verify=true` 全量核验清单声明的本机预览文件 |
 
-以上查询均无需 `session`。原件查询只读已登记的游戏根目录，拒绝 MCP 传入路径。未部署补充包也可查 `data.sources`、`sources.search` 和 `source="editor"` 的节点。损坏包不会触发自动降级。每次查询重新核验来源，连续调用期间如 `sourceSha256` 变化，请重新查询。
+以上查询均无需 `session`。原件查询只读已登记的游戏根目录，拒绝 MCP 传入路径。未部署补充包也可查 `data.sources`、`sources.search` 和 `source="editor"` 的节点。损坏包不会触发自动降级。每次原件查询重新核验来源，连续调用期间如 `sourceSha256` 变化，请重新查询。
+
+`audio.bindings` 只读取插件数据目录下已核验的 `audio-bindings.json`。缺少索引返回 `AUDIO_INDEX_MISSING`，损坏或不支持的索引返回 `INVALID_AUDIO_INDEX`。传 `{"type":"music","query":"10001"}` 检索音乐，传 `{"type":"sfx","query":"10001"}` 检索同号音效。优先返回完全匹配的资源编号。名称、事件名、事件编号和媒体编号也可检索。`summary` 统计全索引，`total` 统计筛选后的结果。连续翻页时应核对 `indexSha256` 一致。
 
 核对支持 `sfx`、`music`、`image` 和 `ui_effect`，状态支持 `matched`、`missingLocal`、`localOnly` 和 `nameChanged`。每页 1–100 条。筛选仅作用于明细和 `total`，`summary` 汇总所有已配置目录。默认不检查媒体，详见[覆盖规则](asset-coverage.md)。
 

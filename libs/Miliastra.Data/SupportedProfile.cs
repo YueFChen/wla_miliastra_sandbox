@@ -11,6 +11,11 @@ public static class SupportedProfile
     public static string HistoryPackSha256 => Get("historyPackSha256");
     public static bool Supports(string version, string hash) => version == Version &&
         (hash == PackSha256 || hash == HistoryPackSha256);
+    public static string AudioConfigCommit => Get("audioConfigCommit");
+    public static string AudioSourceSha256 => Get("audioSourceSha256");
+    public static string AudioSfxTableSha256 => Get("audioSfxTableSha256");
+    public static string AudioMusicTableSha256 => Get("audioMusicTableSha256");
+    public static string AudioIndexSha256 => Get("audioIndexSha256");
     public static string EditorDllMd5 => Get("editorDllMd5");
     /// <summary>Compare the complete JSON value; formatting and a UTF-8 BOM are immaterial.</summary>
     public static bool Matches(byte[] candidate)

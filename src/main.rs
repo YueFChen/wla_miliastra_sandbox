@@ -63,6 +63,7 @@ fn dispatch(
         "assets.search",
         "assets.audit",
         "data.status",
+        "audio.bindings",
         "data.sources",
         "sources.search",
         "data.compare",

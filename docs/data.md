@@ -34,6 +34,10 @@ $tool = './artifacts/runtime/Miliastra.Data.Cli.exe'
 
 差异报告覆盖已映射的资源字段和[节点定义](node-diff.md)。用 CLI 的完整报告查看增删明细。在 WLA 直接选择基线目录可查看摘要。
 
+## 音频绑定
+
+可以独立[建立音频索引](audio-bindings.md)。`audio.bindings` 查的是已验证的事件与媒体对应关系。`assets.audit` 核对的是本机已有的试听、预览和元数据。一个音效可以已确定媒体位置，同时仍缺少试听 WAV。
+
 ## 接入已有素材清单
 
 在 `%WLA_SANDBOX_HOME%/asset-sources.json` 中按需填写本机绝对路径。版本包更新不覆盖此文件。未配置时仍可查版本包。

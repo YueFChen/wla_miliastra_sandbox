@@ -26,10 +26,18 @@ internal static class DataQueryTests
         if (listed.Any(x => x?["name"]?.ToString() == "data.compare"))
             throw new Exception("MCP exposed data.compare");
         JsonNode Tool(string name) => listed.Single(x => x?["name"]?.ToString() == name)!;
-        foreach (string name in new[] { "data.status", "data.sources", "sources.search", "node.definition", "assets.search", "assets.audit" })
+        foreach (string name in new[] { "data.status", "data.sources", "audio.bindings", "sources.search", "node.definition", "assets.search", "assets.audit" })
             if (Tool(name)["description"]!.ToString().Contains("仅操作已登记工作副本") ||
             Tool(name)["inputSchema"]!["properties"]!["session"] != null)
                 throw new Exception("Query tool claims a workspace is required");
+        var audio = Tool("audio.bindings")["inputSchema"]!;
+        if (audio["additionalProperties"]?.GetValue<bool>() != false || audio["required"]!.AsArray().Count != 0 ||
+            audio["properties"]!["type"]!["enum"]!.AsArray().Count != 2 ||
+            audio["properties"]!["status"]!["enum"]!.AsArray().Count != 3 ||
+            audio["properties"]!["query"]!["maxLength"]!.GetValue<int>() != 128 ||
+            audio["properties"]!["offset"]!["minimum"]!.GetValue<int>() != 0 ||
+            audio["properties"]!["limit"]!["default"]!.GetValue<int>() != 20)
+            throw new Exception("Incorrect audio schema");
         var searchSchema = Tool("assets.search")["inputSchema"]!["properties"]!;
         var auditSchema = Tool("assets.audit")["inputSchema"]!["properties"]!;
         if (searchSchema["type"]?["enum"] != null ||
@@ -60,6 +68,14 @@ internal static class DataQueryTests
             Environment.SetEnvironmentVariable("WLA_SANDBOX_HOME", isolated);
             var bridge = new Bridge(false, isolated);
             foreach (var (method, args, code) in new[] {
+                ("audio.bindings", new JsonObject { ["path"] = "x" }, "INVALID_ARGUMENT"),
+                ("audio.bindings", new JsonObject { ["type"] = "image" }, "INVALID_ARGUMENT"),
+                ("audio.bindings", new JsonObject { ["status"] = "bad" }, "INVALID_ARGUMENT"),
+                ("audio.bindings", new JsonObject { ["query"] = new string('x', 129) }, "INVALID_ARGUMENT"),
+                ("audio.bindings", new JsonObject { ["offset"] = -1 }, "INVALID_ARGUMENT"),
+                ("audio.bindings", new JsonObject { ["limit"] = 0 }, "INVALID_ARGUMENT"),
+                ("audio.bindings", new JsonObject { ["limit"] = 101 }, "INVALID_ARGUMENT"),
+                ("audio.bindings", new JsonObject(), "AUDIO_INDEX_MISSING"),
                 ("data.sources", new JsonObject { ["path"] = "x" }, "INVALID_ARGUMENT"),
                 ("sources.search", new JsonObject { ["type"] = "object", ["path"] = "x" }, "INVALID_ARGUMENT"),
                 ("sources.search", new JsonObject { ["type"] = "object", ["limit"] = 101 }, "INVALID_ARGUMENT"),
