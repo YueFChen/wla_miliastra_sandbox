@@ -16,6 +16,14 @@ const root = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
   "../..",
 );
+const manifest = JSON.parse(await readFile(path.join(root, "package/manifest.json"), "utf8"));
+if (manifest.id !== "wla_miliastra_sandbox" || !/^\d+\.\d+\.\d+$/.test(manifest.version)) {
+  throw new Error("Invalid plugin identity or version");
+}
+for (const relative of ["package.json", "ui/package.json"]) {
+  const info = JSON.parse(await readFile(path.join(root, relative), "utf8"));
+  if (info.version !== manifest.version) throw new Error(`Version mismatch in ${relative}`);
+}
 const args = process.argv.slice(2);
 if (
   args.length &&
@@ -176,7 +184,7 @@ const result = await finishPackage({
   signing: "none",
   archivePath: path.join(
     target,
-    "wla_miliastra_sandbox-0.1.0-windows-x86_64.wplug",
+    `${manifest.id}-${manifest.version}-windows-x86_64.wplug`,
   ),
 });
 console.log(

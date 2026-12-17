@@ -2,9 +2,15 @@
 
 [Wonderland Assistant](https://github.com/YueFChen/Wonderland_Assistant) 的 Windows x64 插件，用于管理千星奇域关卡、离线编辑原生节点图、查看资源引用、校验内容、建立快照和恢复关卡。
 
-插件 ID 为 `wla_miliastra_sandbox`。当前开发版本为 **0.1.0**，适配 **国服 7.3.0.49816948**。本项目由社区维护，与 miHoYo / HoYoverse 无隶属关系。
+插件 ID 为 `wla_miliastra_sandbox`。当前开发版本为 **0.2.0**，适配 **国服 7.3.0.49816948**。本项目由社区维护，与 miHoYo / HoYoverse 无隶属关系。
 
 > **致谢**　感谢 [ThaiShangWangQing 和千星沙箱 Plus 的所有贡献者](https://github.com/ThaiShangWangQing/miliastra-sandbox-plus)。本项目直接从原项目 Fork，沿用其离线会话、关卡读写、原生画布增强与校验成果。保留 [原始提交历史](https://github.com/ThaiShangWangQing/miliastra-sandbox-plus/tree/4637f69eaa6d9d349f20aa5a9dbb39c4cb90c9c9)、[MIT 许可和版权声明](LICENSE) 与 [第三方声明](THIRD_PARTY_NOTICES.md)。重构前的 [本地 7.3 适配基线](https://github.com/YueFChen/wla_miliastra_sandbox/tree/0e37e41f1cd4c402d98f07e014010a71bf26e7f7) 可用于版本对照。
+
+## 0.2.0 的数据与素材
+
+在「数据与素材」中可直接查节点、查看本机素材覆盖情况，或与另一份版本包对比。查询均可在打开关卡前完成。原生图标、关卡特效、UI 图片、UI 特效分别编目。音效和音乐按各自编号核对本机整理的清单。
+
+7.3 的 832 个节点可从本机编辑器重建。与历史快照相比，重建版补全了节点 337 的中文名。两份包均经过整包校验。详见[数据准备](docs/pipeline.md)和[节点对比](docs/node-diff.md)。
 
 ## 从一份副本开始
 
@@ -30,19 +36,21 @@ git clone https://github.com/YueFChen/wla_miliastra_sandbox.git plugins/wla_mili
 Set-Location plugins/wla_miliastra_sandbox
 pnpm install --frozen-lockfile
 ./scripts/build-runtime.ps1 -Package
-./scripts/prepare-data.ps1 -Destination "$env:LOCALAPPDATA/WLA/Packs/CN-7.3.0.49816948"
+$packs = "$env:LOCALAPPDATA/WLA/Packs"
+[IO.Directory]::CreateDirectory($packs) | Out-Null
+./scripts/prepare-data.ps1 -Version 7.3.0.49816948 -FromHistory -Destination "$packs/CN-7.3-history"
 ```
 
-- 本地开发包输出到 `target/wla_miliastra_sandbox-0.1.0-windows-x86_64.wplug`，未签名。构建不会上传或推广版本。
+- 本地开发包输出到 `target/wla_miliastra_sandbox-0.2.0-windows-x86_64.wplug`，未签名。构建不会上传或推广版本。
 - 首次构建使用 `artifacts/runtime`。再次构建时指定新目录，例如 `-Output ./artifacts/runtime-next`。使用同名参数对应的数据准备命令为 `-Runtime ./artifacts/runtime-next`。
-- 数据准备脚本只从本仓库的完整 Git 历史提取四份固定输入，在本机生成独立版本包。浅克隆缺失来源提交时，使用完整检出或 [数据工具](docs/data.md) 手动导入同版输入。脚本不读取玩家存档。
+- 例子使用完整 Git 历史进行离线初始化。日常可以用 `-Tables` 指定同版输入，加 `-EditorJson` 从本机重建节点。已有完整原始导出时还可生成目录表。参阅[三种准备方式](docs/pipeline.md)。使用 Python 生成器时需要 Python 3.11 或更新版本。
 - 插件包不含游戏、完整编辑器、玩家数据或媒体库。开箱可读的目录条目并不保证已有本地试听或预览媒体。
 
 ## 能力与边界
 
 | 入口 | 用途 |
 |---|---|
-| Assistant 工作区 | 编辑器部署、关卡副本、会话、图目录、校验、快照和资料检索 |
+| Assistant 工作区 | 编辑器部署、关卡副本、会话、图目录、校验、快照、素材核对和版本对比 |
 | 原生 WPF | 节点图编辑、节点定位、整理、富文本注释、撤销、导出和原生检查 |
 | C# MCP | 通过同一应用服务在受限副本上执行查询与编辑 |
 | 数据工具 | 版本包校验、差异比较、按类型检索、读取已有本地资源清单 |

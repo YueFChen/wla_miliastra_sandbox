@@ -8,6 +8,7 @@ import {
 } from "./api.ts";
 import "@wonderland/ui/plugin.css";
 import "./style.css";
+import { DataWorkbench } from "./DataWorkbench.tsx";
 import { ResultView } from "./ResultView.tsx";
 import { confirmDialog } from "@wonderland/ui";
 function App() {
@@ -22,8 +23,6 @@ function App() {
     [busy, setBusy] = useState(""),
     [error, setError] = useState(""),
     [backupId, setBackupId] = useState(""),
-    [query, setQuery] = useState(""),
-    [assetType, setAssetType] = useState(""),
     [family, setFamily] = useState(""),
     [graphId, setGraphId] = useState(""),
     [nodeId, setNodeId] = useState(""),
@@ -190,7 +189,7 @@ function App() {
         </div>
       )}
       <nav>
-        {["会话", "关卡", "备份与校验", "环境与资料"].map((x) => (
+        {["会话", "关卡", "备份与校验", "数据与素材", "环境与资料"].map((x) => (
           <button
             className={view === x ? "active" : ""}
             aria-current={view === x ? "page" : undefined}
@@ -205,70 +204,72 @@ function App() {
           </button>
         ))}
       </nav>
-      <div className="layout">
-        <section className="panel">
-          <div className="section-title">
-            <div>
-              <h2>工作会话</h2>
-              <p>选择会话后查看图、校验和备份</p>
+      <div className={view === "数据与素材" ? "layout data-layout" : "layout"}>
+        {view !== "数据与素材" && (
+          <section className="panel">
+            <div className="section-title">
+              <div>
+                <h2>工作会话</h2>
+                <p>选择会话后查看图、校验和备份</p>
+              </div>
+              <span className="badge">{sessions.length} 个</span>
             </div>
-            <span className="badge">{sessions.length} 个</span>
-          </div>
-          {sessions.length === 0 ? (
-            <div className="empty">当前没有运行中的会话</div>
-          ) : (
-            <div className="session-list">
-              {sessions.map((s) => (
-                <button
-                  className={
-                    "session " + (selected === s.session ? "chosen" : "")
-                  }
-                  aria-pressed={selected === s.session}
-                  disabled={!!busy}
-                  key={s.session}
-                  onClick={() => {
-                    if (s.session !== selected) {
-                      clearSessionData();
-                      setSelected(s.session);
+            {sessions.length === 0 ? (
+              <div className="empty">当前没有运行中的会话</div>
+            ) : (
+              <div className="session-list">
+                {sessions.map((s) => (
+                  <button
+                    className={
+                      "session " + (selected === s.session ? "chosen" : "")
                     }
-                  }}
+                    aria-pressed={selected === s.session}
+                    disabled={!!busy}
+                    key={s.session}
+                    onClick={() => {
+                      if (s.session !== selected) {
+                        clearSessionData();
+                        setSelected(s.session);
+                      }
+                    }}
+                  >
+                    <strong>{s.levelPath.split(/[\\/]/).pop()}</strong>
+                    <small>
+                      {s.mode} · 修订 {s.revision}
+                    </small>
+                    <span>{s.levelPath}</span>
+                  </button>
+                ))}
+              </div>
+            )}
+            {current && (
+              <div className="actions">
+                <button
+                  disabled={!!busy}
+                  onClick={() =>
+                    void action("session.attach", { session: selected })
+                  }
                 >
-                  <strong>{s.levelPath.split(/[\\/]/).pop()}</strong>
-                  <small>
-                    {s.mode} · 修订 {s.revision}
-                  </small>
-                  <span>{s.levelPath}</span>
+                  连接
                 </button>
-              ))}
-            </div>
-          )}
-          {current && (
-            <div className="actions">
-              <button
-                disabled={!!busy}
-                onClick={() =>
-                  void action("session.attach", { session: selected })
-                }
-              >
-                连接
-              </button>
-              <button
-                disabled={!!busy}
-                onClick={() =>
-                  void action("session.open", {
-                    levelPath: current.levelPath,
-                    openWpf: true,
-                  })
-                }
-              >
-                打开所选编辑器
-              </button>
-              <button disabled={!!busy} onClick={() => void closeSession()}>
-                关闭会话
-              </button>
-            </div>
-          )}
-        </section>
+                <button
+                  disabled={!!busy}
+                  onClick={() =>
+                    void action("session.open", {
+                      levelPath: current.levelPath,
+                      openWpf: true,
+                    })
+                  }
+                >
+                  打开所选编辑器
+                </button>
+                <button disabled={!!busy} onClick={() => void closeSession()}>
+                  关闭会话
+                </button>
+              </div>
+            )}
+          </section>
+        )}
         <section className="panel content">
           {view === "会话" && (
             <>
@@ -323,42 +324,6 @@ function App() {
             <>
               <h2>关卡资料</h2>
               <p>查看当前会话中的图和诊断信息，或查询已安装的版本资料。</p>
-              <label>
-                资源类型
-                <select
-                  value={assetType}
-                  onChange={(e) => setAssetType(e.target.value)}
-                >
-                  <option value="">全部</option>
-                  <option value="sfx">音效</option>
-                  <option value="music">音乐</option>
-                  <option value="image">图片</option>
-                  <option value="icon">图标</option>
-                  <option value="effect">特效</option>
-                  <option value="object">对象</option>
-                  <option value="node_definition">节点</option>
-                </select>
-              </label>
-              <label>
-                搜索资料
-                <input
-                  value={query}
-                  onChange={(e) => setQuery(e.target.value)}
-                  placeholder="名称或编号"
-                />
-              </label>
-              <button
-                disabled={!!busy}
-                onClick={() =>
-                  void action("assets.search", {
-                    ...(assetType ? { type: assetType } : {}),
-                    ...(query ? { query } : {}),
-                    limit: 50,
-                  })
-                }
-              >
-                搜索资料
-              </button>
               <div className="actions">
                 <button
                   disabled={!current || !!busy}
@@ -504,6 +469,7 @@ function App() {
               </div>
             </>
           )}
+          {view === "数据与素材" && <DataWorkbench />}
           {view === "环境与资料" && (
             <>
               <h2>运行环境</h2>
@@ -561,7 +527,7 @@ function App() {
               </button>
             </>
           )}
-          {result !== null && (
+          {view !== "数据与素材" && result !== null && (
             <ResultView
               value={result}
               onSelectBackup={(id) => {

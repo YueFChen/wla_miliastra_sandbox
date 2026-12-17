@@ -1,7 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <OutputType>Exe</OutputType>
-    <Version>0.1.0</Version>
     <UseAppHost>false</UseAppHost>
     <RollForward>Major</RollForward>
     <TargetFramework>net8.0-windows</TargetFramework>
@@ -21,7 +20,8 @@
     <Compile Include="../Sandbox.Workspace/ValidationRow.cs" Link="ValidationRow.cs" />
     <FrameworkReference Include="Microsoft.WindowsDesktop.App.WindowsForms" />
     <Resource Include="Icons/Arrange.png" />
-    <None Update="editor-profile.json" CopyToOutputDirectory="PreserveNewest" />
+    <EmbeddedResource Include="../../profiles/cn.json" LogicalName="Canvas.editor-profile.json" />
+    <None Include="../../profiles/cn.json" Link="editor-profile.json" TargetPath="editor-profile.json" CopyToOutputDirectory="PreserveNewest" />
     <KnownFrameworkReference Update="@(KnownFrameworkReference)" TargetingPackVersion="8.0.30" />
   </ItemGroup>
 </Project>

@@ -5,6 +5,9 @@
     <Nullable>enable</Nullable>
   </PropertyGroup>
   <ItemGroup>
+    <EmbeddedResource Include="../../profiles/cn.json" LogicalName="Miliastra.Data.editor-profile.json" />
+  </ItemGroup>
+  <ItemGroup>
     <ProjectReference Include="../Miliastra.Formats/Miliastra.Formats.csproj" />
   </ItemGroup>
 </Project>

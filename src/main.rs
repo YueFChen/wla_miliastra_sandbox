@@ -61,6 +61,10 @@ fn dispatch(
         "backup.restore",
         "diagnostics.logs",
         "assets.search",
+        "assets.audit",
+        "data.status",
+        "data.compare",
+        "node.definition",
     ];
     if !ALLOWED.contains(&method.as_str()) {
         return Err(PluginError::new("METHOD_NOT_FOUND", "不支持的操作"));
@@ -182,7 +186,7 @@ fn dispatch(
 fn main() {
     if let Err(error) = serve(
         "wla_miliastra_sandbox",
-        "0.1.0",
+        env!("CARGO_PKG_VERSION"),
         include_str!("../package/contract.json"),
         dispatch,
     ) {

@@ -9,12 +9,14 @@ pnpm typecheck
 pnpm build:ui
 cargo fmt --check
 cargo clippy --locked --all-targets -- -D warnings
+dotnet run --project tests/Data/Data.Tests.csproj -- --architecture
+python -B -X utf8 -m unittest discover -s tests/Pipeline
 dotnet run --project tests/Protocol/Protocol.csproj
 ```
 
 协议测试在当前用户下使用临时副本、命名管道和临时回环端口，验证关闭会话、路径限制、GIA 职业图和依赖、请求鉴权及取消。符号链接创建可能受本机权限限制，检查输出里的跳过标记。前端 [隔离样例](../tests/plugin/README.md) 使用模拟数据，适合核对页面排版和交互。真实插件安装另验。
 
-数据与架构回归需要可对照的 7.2、7.3 两份包，见[数据测试](data.md)。对比时分别记录每类数量，避免把图标、图片、音效和音乐中的同号资源合并。
+上述架构测试检查引用方向、版本一致性和嵌入配置。Python 测试从合成样本生成表和节点，检查模型错配等错误。设好 `WLA_DATA_TEST_ROOT` 后重新运行协议测试，增加真实版本包和素材查询检查。完整数据回归另需可对照的 7.2、7.3 两份包，见[数据测试](data.md#本机回归)。对比时分别记录每类数量，避免把图标、图片、音效和音乐中的同号资源合并。
 
 ## 原生测试
 
@@ -34,7 +36,7 @@ dotnet run --project tests/Protocol/Protocol.csproj
 
 ```powershell
 $id = 'wla_miliastra_sandbox'
-& $cli --data-dir $testRoot plugins install "$PWD/target/$id-0.1.0-windows-x86_64.wplug" --yes
+& $cli --data-dir $testRoot plugins install "$PWD/target/$id-0.2.0-windows-x86_64.wplug" --yes
 & $cli --data-dir $testRoot plugins enable $id --yes
 $settings = @{gamePath=$gameRoot; dataPack=$pack} | ConvertTo-Json -Compress
 & $cli --data-dir $testRoot plugins call $id environment.setup --input-json $settings --yes --timeout-ms 900000
@@ -46,5 +48,5 @@ $settings = @{gamePath=$gameRoot; dataPack=$pack} | ConvertTo-Json -Compress
 ## 7.3 覆盖范围
 
 - 四份本机样本合计 18 张普通图、12 张已挂载职业图、97 处图内信号引用。独立读取 GIL，比对 MCP 图记录、JSON 原生字节和 GIA 主图字节。职业图另测一次导入、重编号与挂载隔离。
-- 一份含 36 个 Lua 文件的关卡离线校验为 10 项通过、19 项信息、6 项需游戏环境。原生测试完成 16 个节点的创建与保存，并在恢复后逐个核对 GIL、Lua 与工作副本清单。
+- 一份含 36 个 Lua 文件的关卡离线校验为 10 项通过、19 项信息、6 项当次离线检查无法确认。原生测试完成 16 个节点的创建与保存，并在恢复后逐个核对 GIL、Lua 与工作副本清单。
 - 图内引用不含脚本中的动态调用。主图字节相等不能证明所有依赖在游戏中都能导入。在线请求、账号会话、服务器实际执行和发布结果须在相应环境另外验收，本轮未执行。

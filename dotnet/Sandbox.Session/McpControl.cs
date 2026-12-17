@@ -142,7 +142,7 @@ internal sealed class McpControl(LevelEdits level, string levelPath, int port, C
                 connections = Peers.Count,
                 wpfRegistered = EditorLifetime.ConnectedEditor != null,
                 canvasProtocol = 2,
-                backend = "0.1.0",
+                backend = typeof(McpControl).Assembly.GetName().Version!.ToString(3),
                 protocol = 1,
                 home = Path.GetFullPath(Environment.GetEnvironmentVariable("WLA_SANDBOX_HOME")!)
             },

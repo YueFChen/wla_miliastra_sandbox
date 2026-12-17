@@ -26,7 +26,7 @@ public sealed class AssetSearch(DataPack pack)
         string? requested = string.IsNullOrWhiteSpace(type) ? null : type.Trim();
         var warnings = new List<AssetSearchWarning>();
         var local = new Dictionary<(string Type, string Id), LocalAsset>();
-        foreach (string kind in new[] { "sfx", "music", "image" })
+        foreach (string kind in new[] { "sfx", "music", "image", "ui_effect" })
         {
             if (requested is not null && !requested.Equals(kind, StringComparison.OrdinalIgnoreCase))
                 continue;
@@ -37,7 +37,7 @@ public sealed class AssetSearch(DataPack pack)
                 foreach (var item in LocalCatalog.Load(kind, root))
                     local.Add((kind, item.Resource.Id), item);
             }
-            catch (Exception error) when (error is IOException or UnauthorizedAccessException or JsonException or
+            catch (Exception error) when (error is IOException or InvalidDataException or UnauthorizedAccessException or JsonException or
                 ArgumentException or InvalidOperationException or KeyNotFoundException or NotSupportedException or FormatException)
             {
                 // Discard a partially read catalog so corruption cannot affect authoritative data.
@@ -75,9 +75,24 @@ public sealed class AssetSearch(DataPack pack)
             if (Matches(row, query))
                 rows.Add(row);
         }
-        return new(rows.Take(limit).ToArray(), warnings);
+        return new(rows.OrderBy(x => Rank(x, query)).ThenBy(x => x.Type, StringComparer.Ordinal).ThenBy(x => x.Id, StringComparer.Ordinal).Take(limit).ToArray(), warnings);
     }
 
+    private static int Rank(AssetSearchItem item, string? query)
+    {
+        if (string.IsNullOrWhiteSpace(query))
+            return 0;
+        bool Eq(string? value) => string.Equals(value, query, StringComparison.OrdinalIgnoreCase);
+        if (Eq(item.Id))
+            return 0;
+        if (Eq(item.Name) || Eq(item.LocalName))
+            return 1;
+        if (Eq(item.Category) || Eq(item.LocalCategory))
+            return 2;
+        if ((item.OriginalTags?.Any(Eq) ?? false) || (item.ExtendedTags?.Any(Eq) ?? false) || (item.LocalTags?.Any(Eq) ?? false))
+            return 3;
+        return 4;
+    }
     private static bool Matches(AssetSearchItem item, string? query)
     {
         if (string.IsNullOrWhiteSpace(query))

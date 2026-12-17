@@ -1,0 +1,119 @@
+using System.Text.Json.Nodes;
+using Sandbox.Application;
+
+internal static class DataQueryTests
+{
+    private static async Task CheckToolList()
+    {
+        string dll = Path.Combine(AppContext.BaseDirectory, "Miliastra.Bridge.dll");
+        string host = Environment.GetEnvironmentVariable("DOTNET_HOST_PATH") ?? "dotnet";
+        using var process = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(host)
+        {
+            ArgumentList = { dll },
+            RedirectStandardInput = true,
+            RedirectStandardOutput = true,
+            CreateNoWindow = true,
+            UseShellExecute = false
+        }) ?? throw new InvalidOperationException("Failed to start MCP");
+        await process.StandardInput.WriteLineAsync("""{"jsonrpc":"2.0","id":1,"method":"tools/list"}""");
+        process.StandardInput.Close();
+        string? line = await process.StandardOutput.ReadLineAsync().WaitAsync(TimeSpan.FromSeconds(15));
+        await process.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(15));
+        if (process.ExitCode != 0 || line is null)
+            throw new Exception("MCP tools/list process failed");
+        var reply = JsonNode.Parse(line) ?? throw new Exception("Missing JSON-RPC response");
+        var listed = reply["result"]!["tools"]!.AsArray();
+        if (listed.Any(x => x?["name"]?.ToString() == "data.compare"))
+            throw new Exception("MCP exposed data.compare");
+        JsonNode Tool(string name) => listed.Single(x => x?["name"]?.ToString() == name)!;
+        foreach (string name in new[] { "data.status", "node.definition", "assets.search", "assets.audit" })
+            if (Tool(name)["description"]!.ToString().Contains("仅操作已登记工作副本") ||
+            Tool(name)["inputSchema"]!["properties"]!["session"] != null)
+                throw new Exception("Query tool claims a workspace is required");
+        var searchSchema = Tool("assets.search")["inputSchema"]!["properties"]!;
+        var auditSchema = Tool("assets.audit")["inputSchema"]!["properties"]!;
+        if (searchSchema["type"]?["enum"] != null ||
+            searchSchema["type"]?["maxLength"]?.GetValue<int>() != 128 ||
+            searchSchema["limit"]?["maximum"]?.GetValue<int>() != 1000 ||
+            searchSchema["query"]?["maxLength"]?.GetValue<int>() != 32768 ||
+            auditSchema["limit"]?["maximum"]?.GetValue<int>() != 100 ||
+            auditSchema["offset"]?["minimum"]?.GetValue<int>() != 0 ||
+            auditSchema["verify"]?["default"]?.GetValue<bool>() != false ||
+            auditSchema["type"]?["enum"]?.AsArray().Count != 4 ||
+            auditSchema["status"]?["enum"]?.AsArray().Count != 4 ||
+            Tool("node.definition")["inputSchema"]?["properties"]?["id"]?["maxLength"]?.GetValue<int>() != 32)
+            throw new Exception("Incorrect MCP query schema");
+        Console.WriteLine("Sessionless MCP tool descriptions and schemas passed");
+    }
+
+    internal static async Task Check()
+    {
+        await CheckToolList();
+        string? root = Environment.GetEnvironmentVariable("WLA_DATA_TEST_ROOT");
+        if (string.IsNullOrEmpty(root))
+        {
+            Console.WriteLine("Data query tests skipped: WLA_DATA_TEST_ROOT unset");
+            return;
+        }
+        string home = Path.Combine(Path.GetTempPath(), "wla-query-" + Guid.NewGuid().ToString("N"));
+        string? previous = Environment.GetEnvironmentVariable("WLA_SANDBOX_HOME");
+        try
+        {
+            string target = Path.Combine(home, "data", "current");
+            Directory.CreateDirectory(target);
+            foreach (string file in Directory.EnumerateFiles(Path.Combine(root, "current")))
+                File.Copy(file, Path.Combine(target, Path.GetFileName(file)));
+            Environment.SetEnvironmentVariable("WLA_SANDBOX_HOME", home);
+            using var embedded = typeof(Miliastra.Data.SupportedProfile).Assembly.GetManifestResourceStream("Miliastra.Data.editor-profile.json")!;
+            using var bytes = new MemoryStream();
+            embedded.CopyTo(bytes);
+            string profileText = System.Text.Encoding.UTF8.GetString(bytes.ToArray()).TrimStart('\uFEFF');
+            if (!Miliastra.Data.SupportedProfile.Matches(System.Text.Encoding.UTF8.GetBytes("\uFEFF\n" + profileText + "\r\n")))
+                throw new Exception("Equivalent profile rejected");
+            var altered = JsonNode.Parse(profileText)!.AsObject();
+            altered["dataVersion"] = "altered";
+            if (Miliastra.Data.SupportedProfile.Matches(System.Text.Encoding.UTF8.GetBytes(altered.ToJsonString())))
+                throw new Exception("Changed profile accepted");
+            if (Miliastra.Data.SupportedProfile.Matches(System.Text.Encoding.UTF8.GetBytes("{")))
+                throw new Exception("Malformed profile accepted");
+            var trusted = new Bridge(true, home);
+            var comparison = await trusted.InvokeAsync("data.compare", new JsonObject { ["baselinePath"] = Path.Combine(root, "previous") });
+            var summary = comparison["data"]?["nodeSummary"] ?? throw new Exception("Missing node summary");
+            if (summary["coverageOnlyChanges"] is null || summary["truncatedPins"] is null || summary["confirmed"] is not JsonArray confirmed || confirmed.Count > 100 || comparison["data"]?["countsMeaning"] is null)
+                throw new Exception("Incomplete node summary");
+            if (confirmed.Any(c => c?["id"] is null || c?["categories"] is not JsonArray))
+                throw new Exception("Invalid confirmed node item");
+            var bridge = new Bridge(false, home);
+            var status = await bridge.InvokeAsync("data.status", new());
+            if (status["data"]?["version"]?.ToString() != "7.3.0.49816948")
+                throw new Exception("status data missing");
+            var audit = await bridge.InvokeAsync("assets.audit", new());
+            if (audit["data"]?["items"]?.AsArray().Count != 0)
+                throw new Exception("unconfigured catalog produced items");
+            foreach (var (method, args) in new[] { ("data.status", new JsonObject { ["path"] = "x" }), ("assets.audit", new JsonObject { ["root"] = "x" }), ("assets.audit", new JsonObject { ["limit"] = 101 }), ("assets.search", new JsonObject { ["type"] = new string('x', 129) }), ("assets.search", new JsonObject { ["query"] = new string('x', 32769) }), ("node.definition", new JsonObject { ["id"] = new string('x', 33) }), ("node.definition", new JsonObject { ["id"] = "missing", ["path"] = "x" }) })
+            {
+                try
+                {
+                    await bridge.InvokeAsync(method, args);
+                    throw new Exception("invalid parameters accepted");
+                }
+                catch (BridgeException e) when (e.Code == "INVALID_ARGUMENT") { }
+            }
+            try
+            {
+                await bridge.InvokeAsync("data.compare", new JsonObject { ["baselinePath"] = Path.Combine(root, "previous") });
+                throw new Exception("MCP compare accepted");
+            }
+            catch (BridgeException e) when (e.Code == "PATH_DENIED") { }
+            string sfx = Path.Combine(home, "sfx");
+            Directory.CreateDirectory(sfx);
+            await File.WriteAllTextAsync(Path.Combine(sfx, "catalog.json"), "{\"entries\":[{\"id\":\"10001\",\"name\":\"local\",\"audio_file\":\"missing.wav\",\"wav_sha256\":\"00\"}]}");
+            await File.WriteAllTextAsync(Path.Combine(home, "asset-sources.json"), new JsonObject { ["sfx"] = sfx }.ToJsonString());
+            audit = await bridge.InvokeAsync("assets.audit", new JsonObject { ["type"] = "sfx", ["limit"] = 1 });
+            if (audit["data"]?["items"]?[0]?["previewStatus"]?.ToString() != "notChecked")
+                throw new Exception("verify must default false");
+            Console.WriteLine("Data query protocol checks passed");
+        }
+        finally { Environment.SetEnvironmentVariable("WLA_SANDBOX_HOME", previous); if (Directory.Exists(home)) Directory.Delete(home, true); }
+    }
+}

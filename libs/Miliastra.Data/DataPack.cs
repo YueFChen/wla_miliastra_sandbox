@@ -56,8 +56,7 @@ public sealed class DataPack
     public static DataPack LoadSupported(string directory)
     {
         var pack = Load(directory);
-        if (pack.Version != "7.3.0.49816948" ||
-            pack.PackSha256 != "daea84c1d4f772c54cb8bd964840fbe1994f7bc522782776049ea3416db5dfed")
+        if (!SupportedProfile.Supports(pack.Version, pack.PackSha256))
             throw new InvalidDataException("Unsupported data profile or fingerprint");
         return pack;
     }
@@ -162,7 +161,11 @@ internal static class Index
         if (nodes.RootElement.ValueKind != JsonValueKind.Object)
             throw new InvalidDataException("Invalid node definitions");
         foreach (var item in nodes.RootElement.EnumerateObject())
-            result.Add(new("node_definition", item.Name));
+        {
+            var value = item.Value;
+            var name = value.TryGetProperty("text", out var text) ? text.EnumerateArray().Where(t => t[0].GetInt32() == 206).Select(t => t[2].GetString()).FirstOrDefault() : null;
+            result.Add(new("node_definition", item.Name, name));
+        }
         var duplicate = result.GroupBy(x => (x.Type, x.Id)).FirstOrDefault(x => x.Count() > 1);
         if (duplicate != null)
             throw new InvalidDataException($"Duplicate resource: {duplicate.Key}");

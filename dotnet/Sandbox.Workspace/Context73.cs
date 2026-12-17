@@ -1,11 +1,12 @@
 using System.Text.Json;
+using Miliastra.Data;
 
 // 7.3 slot 491298 assembles the 1022 context. +0x20 (f19) uses the same
 // account directory and suffix as slot 750757, the report enumerator's path.
 // Other optional context fields are supplied only by explicit local configuration.
 internal static class Context73
 {
-    const string Version = "7.3.0.49816948";
+    static string Version => SupportedProfile.Version;
     static readonly Lazy<(ulong? Level, byte[] Body)> source = new(Read);
 
     internal static void Append(Stream target, ulong levelId, string? reportFolder)

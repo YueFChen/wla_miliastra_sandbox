@@ -1,5 +1,236 @@
-<!doctype html><html lang="zh-CN"><meta charset="utf-8"><title>插件界面 mock</title><style>html,body,iframe{margin:0;width:100%;height:100%;border:0}body{background:#fff}</style><iframe id="frame" src="/ui/dist/index.html?wonderlandContribution=main"></iframe><script>
-const frame=document.querySelector('iframe');const base={protocol:'wonderland-plugin-ui',bridgeVersion:'1.1.0',pluginId:'wla_miliastra_sandbox',contributionId:'main',nonce:'mock'};
-frame.onload=()=>frame.contentWindow.postMessage({...base,type:'host_init'},'*');
-window.addEventListener('message',e=>{const m=e.data;if(m.type!=='call')return;let data={};switch(m.method){case'environment.get':data={version:'0.1.0',home:'C:/Sandbox',editorReady:true,editorVersion:'7.3',dataReady:true};break;case'session.list':data={sessions:[{session:'mock',levelPath:'C:/Sandbox/示例关卡.gil',revision:'sample-revision',mode:'headless'}]};break;case'graph.list':data={graphs:[{family:'20004',id:'1001',name:'示例节点图'}]};break;case'backup.list':data={items:[{id:'example-backup',created:'2026-01-01',label:'测试备份'}],backups:[{id:'example-backup',created:'2026-01-01',label:'测试备份'}]};break;case'validation.run':data={results:[{title:'示例检查',status:'passed',detail:'测试数据'}]};break;case'assets.search':data={items:[{name:'示例素材',id:10001,type:'image'}],warnings:['本地手工库元数据需要自行核验。']};break;case'workspace.create':data={levelPath:'C:/Sandbox/副本.gil'};break;case'pick_path':data={paths:[]};break;default:data={message:'模拟操作完成'};}frame.contentWindow.postMessage({...base,type:'result',requestId:m.requestId,result:{status:'ok',data}},'*')});
-</script></html>
+<!doctype html>
+<html lang="zh-CN">
+  <meta charset="utf-8" /><title>插件界面 mock</title
+  ><style>
+    html,
+    body,
+    iframe {
+      margin: 0;
+      width: 100%;
+      height: 100%;
+      border: 0;
+    }
+    body {
+      background: #fff;
+    }</style
+  ><iframe
+    id="frame"
+    src="/ui/dist/index.html?wonderlandContribution=main"
+  ></iframe>
+  <script>
+    const frame = document.querySelector("iframe");
+    const base = {
+      protocol: "wonderland-plugin-ui",
+      bridgeVersion: "1.1.0",
+      pluginId: "wla_miliastra_sandbox",
+      contributionId: "main",
+      nonce: "mock",
+    };
+    frame.onload = () =>
+      frame.contentWindow.postMessage({ ...base, type: "host_init" }, "*");
+    window.addEventListener("message", (e) => {
+      const m = e.data;
+      if (m.type !== "call") return;
+      let data = {};
+      switch (m.method) {
+        case "environment.get":
+          data = {
+            version: "0.2.0",
+            home: "C:/Sandbox",
+            editorReady: true,
+            editorVersion: "7.3",
+            dataReady: true,
+          };
+          break;
+        case "session.list":
+          data = {
+            sessions: [
+              {
+                session: "mock",
+                levelPath: "C:/Sandbox/示例关卡.gil",
+                revision: "sample-revision",
+                mode: "headless",
+              },
+            ],
+          };
+          break;
+        case "graph.list":
+          data = {
+            graphs: [{ family: "20004", id: "1001", name: "示例节点图" }],
+          };
+          break;
+        case "backup.list":
+          data = {
+            items: [
+              {
+                id: "example-backup",
+                created: "2026-01-01",
+                label: "测试备份",
+              },
+            ],
+            backups: [
+              {
+                id: "example-backup",
+                created: "2026-01-01",
+                label: "测试备份",
+              },
+            ],
+          };
+          break;
+        case "validation.run":
+          data = {
+            results: [
+              { title: "示例检查", status: "passed", detail: "测试数据" },
+            ],
+          };
+          break;
+        case "assets.search":
+          data = {
+            version: "7.3",
+            packSha256: "mock-fingerprint",
+            items: [
+              {
+                name: "示例节点",
+                id: "1001",
+                type: "node_definition",
+                source: "Native",
+                hasPreview: false,
+              },
+              {
+                name: "示例图片",
+                id: "1002",
+                type: "image",
+                source: "Local",
+                hasPreview: true,
+              },
+            ],
+            warnings: [],
+          };
+          data.items = data.items.filter(
+            (item) =>
+              (!m.params.type || item.type === m.params.type) &&
+              (!m.params.query ||
+                `${item.name} ${item.id}`.includes(m.params.query)),
+          );
+          break;
+        case "node.definition":
+          data = {
+            node: {
+              id: "1001",
+              name: "示例节点",
+              graphFamilies: [20004],
+              pins: [
+                {
+                  number: 1,
+                  name: "输入",
+                  direction: "dataInput",
+                  index: 0,
+                  typeName: "整数",
+                  complete: true,
+                },
+              ],
+            },
+          };
+          break;
+        case "data.status":
+          data = {
+            version: "7.3",
+            packSha256: "mock-fingerprint",
+            counts: [
+              { type: "image", count: 2 },
+              { type: "node_definition", count: 1 },
+            ],
+          };
+          break;
+        case "data.compare":
+          data = {
+            version: "7.3",
+            packSha256: "mock-fingerprint",
+            from: "7.2",
+            to: "7.3",
+            counts: [{ type: "image", added: 1, removed: 0, changed: 0 }],
+            nodeSummary: {
+              added: 1,
+              removed: 0,
+              changed: 1,
+              comparableChanges: 1,
+              metadataOnlyChanges: 0,
+              incompleteComparisons: 1,
+              coverageOnlyChanges: 1,
+              truncatedPins: 1,
+              confirmed: [
+                {
+                  id: "1001",
+                  beforeName: "旧节点",
+                  afterName: "示例节点",
+                  categories: ["name"],
+                },
+              ],
+            },
+          };
+          break;
+        case "assets.audit":
+          data = {
+            version: "7.3",
+            packSha256: "mock-fingerprint",
+            summary: [
+              {
+                type: "image",
+                official: 2,
+                local: 1,
+                missingLocal: 1,
+                localOnly: 0,
+                nameChanged: 1,
+                hasPreview: 1,
+                verified: 1,
+                missingFile: 0,
+                hashMismatch: 0,
+                unverifiable: 0,
+              },
+            ],
+            total: 1,
+            items: [
+              {
+                type: "image",
+                id: "1002",
+                name: "示例图片",
+                localName: "旧名称",
+                status: "nameChanged",
+                hasPreview: true,
+                previewStatus: m.params.verify ? "verified" : "notChecked",
+              },
+            ],
+            warnings: [],
+          };
+          data.items = data.items.filter(
+            (item) =>
+              (!m.params.type || item.type === m.params.type) &&
+              (!m.params.status || item.status === m.params.status),
+          );
+          data.total = data.items.length;
+          data.items = data.items.slice(
+            m.params.offset || 0,
+            (m.params.offset || 0) + (m.params.limit || 50),
+          );
+          break;
+        case "workspace.create":
+          data = { levelPath: "C:/Sandbox/副本.gil" };
+          break;
+        case "pick_path":
+          data = { paths: ["C:/Sandbox/baseline"] };
+          break;
+        default:
+          data = { message: "模拟操作完成" };
+      }
+      frame.contentWindow.postMessage(
+        {
+          ...base,
+          type: "result",
+          requestId: m.requestId,
+          result: m.method === "pick_path" ? data : { status: "ok", data },
+        },
+        "*",
+      );
+    });
+  </script>
+</html>

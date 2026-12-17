@@ -391,15 +391,7 @@
         "properties": {
           "type": {
             "type": "string",
-            "enum": [
-              "sfx",
-              "music",
-              "image",
-              "icon",
-              "effect",
-              "object",
-              "node_definition"
-            ]
+            "maxLength": 128
           },
           "query": {
             "type": "string",
@@ -408,7 +400,7 @@
           "limit": {
             "type": "integer",
             "minimum": 1,
-            "maximum": 100
+            "maximum": 1000
           }
         },
         "required": [],
@@ -508,6 +500,106 @@
           "requestId",
           "expectedRevision"
         ],
+        "additionalProperties": false
+      },
+      "result": {
+        "type": "object"
+      },
+      "timeoutMs": null,
+      "localOnly": true
+    },
+    "data.status": {
+      "params": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": false
+      },
+      "result": {
+        "type": "object"
+      },
+      "timeoutMs": null,
+      "localOnly": true
+    },
+    "data.compare": {
+      "params": {
+        "type": "object",
+        "properties": {
+          "baselinePath": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 32768
+          }
+        },
+        "required": [
+          "baselinePath"
+        ],
+        "additionalProperties": false
+      },
+      "result": {
+        "type": "object"
+      },
+      "timeoutMs": null,
+      "localOnly": true
+    },
+    "node.definition": {
+      "params": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 32
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "additionalProperties": false
+      },
+      "result": {
+        "type": "object"
+      },
+      "timeoutMs": null,
+      "localOnly": true
+    },
+    "assets.audit": {
+      "params": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "sfx",
+              "music",
+              "image",
+              "ui_effect"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "matched",
+              "missingLocal",
+              "localOnly",
+              "nameChanged"
+            ]
+          },
+          "verify": {
+            "type": "boolean"
+          },
+          "offset": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 2147483647
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          }
+        },
+        "required": [],
         "additionalProperties": false
       },
       "result": {

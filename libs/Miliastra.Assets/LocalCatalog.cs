@@ -17,8 +17,10 @@ public static class LocalCatalog
             "sfx" => Path.Combine(root, "catalog.json"),
             "music" => Path.Combine(root, "catalogs", "music.json"),
             "image" => Path.Combine(root, "catalogs", "images.json"),
+            "ui_effect" => Path.Combine(root, "catalogs", "effects.json"),
             _ => throw new ArgumentException("Supported local catalog types: sfx, music, image", nameof(type))
         };
+        RejectLinks(root, file);
         using var json = JsonDocument.Parse(File.ReadAllBytes(file));
         var records = new List<LocalAsset>();
         var keys = new HashSet<string>(StringComparer.Ordinal);
@@ -38,8 +40,8 @@ public static class LocalCatalog
             string? hash = type == "sfx" ? Text(item, "wav_sha256") : null;
             if (preview is not null && type != "sfx" && item.TryGetProperty("files", out var files) && files.ValueKind == JsonValueKind.Array)
                 foreach (var f in files.EnumerateArray())
-                if (Text(f, "path") == preview)
-                    hash = Text(f, "sha256");
+                    if (Text(f, "path") == preview)
+                        hash = Text(f, "sha256");
             // Resource-pack tags are supplied by the local curator; do not present them as native game tags.
             records.Add(new(new(type, id, name, category, duration, OriginalTags: null, ExtendedTags: tags), preview, hash, file));
         }
@@ -70,6 +72,16 @@ public static class LocalCatalog
         if (!string.Equals(Convert.ToHexStringLower(SHA256.HashData(stream)), asset.PreviewSha256, StringComparison.Ordinal))
             throw new InvalidDataException("Preview hash mismatch");
         return path;
+    }
+    private static void RejectLinks(string root, string path)
+    {
+        var current = Path.GetPathRoot(root) ?? throw new InvalidDataException("Invalid root");
+        foreach (var part in Path.GetRelativePath(current, path).Split(Path.DirectorySeparatorChar, StringSplitOptions.RemoveEmptyEntries))
+        {
+            current = Path.Combine(current, part);
+            if ((File.GetAttributes(current) & FileAttributes.ReparsePoint) != 0)
+                throw new InvalidDataException("Linked catalog path");
+        }
     }
     private static string? Text(JsonElement e, string key) => e.TryGetProperty(key, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() : null;
     private static double? Number(JsonElement e, string key) => e.TryGetProperty(key, out var v) && v.ValueKind == JsonValueKind.Number && v.TryGetDouble(out var n) ? n : null;

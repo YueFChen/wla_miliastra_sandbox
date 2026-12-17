@@ -21,13 +21,28 @@ try
             (x.Resource.ExtendedTags?.Any(t => t.Contains(query, StringComparison.OrdinalIgnoreCase)) ?? false)).Take(100);
         Print(rows);
     }
+    else if (args.Length is 3 or 4 && args[0] == "audit" && (args.Length == 3 || args[3] == "--verify"))
+    {
+        var config = AssetSourceConfig.Read(args[2]);
+        var audit = AssetCoverage.Audit(DataPack.Load(args[1]), config.Roots, args.Length == 4);
+        Print(new
+        {
+            audit.Summary,
+            audit.Items,
+            configWarnings = config.Warnings,
+            audit.Warnings
+        });
+    }
+    else if (args is ["node", var nodePack, var nodeId])
+        Print(NodeCatalog.Parse(DataPack.Load(nodePack).Files["node_defs.json"]).Find(nodeId) ?? throw new InvalidDataException("Unknown node ID"));
     else if (args is ["diff", var previous, var current])
         Diff(previous, current);
     else
     {
         Console.Error.WriteLine("import <source-dir> <new-pack-dir> <version> | validate <pack-dir> | " +
             "validate-supported <pack-dir> | search <pack-dir> [type] [query] | " +
-            "search-local <sfx|music|image> <catalog-root> [query] | diff <old-pack> <new-pack>");
+            "search-local <sfx|music|image> <catalog-root> [query] | diff <old-pack> <new-pack> | " +
+            "node <pack> <id> | audit <pack> <asset-sources.json> [--verify]");
         return 2;
     }
     return 0;
@@ -80,19 +95,4 @@ static void Import(string source, string destination, string version)
 static void Describe(DataPack pack) => Print(new { pack.Version, pack.PackSha256, count = pack.Records.Count });
 static void Print<T>(T value) => Console.WriteLine(JsonSerializer.Serialize(value, DataPack.JsonOptions));
 
-static void Diff(string previous, string current)
-{
-    var before = DataPack.Load(previous);
-    var after = DataPack.Load(current);
-    var left = before.Records.ToDictionary(r => (r.Type, r.Id));
-    var right = after.Records.ToDictionary(r => (r.Type, r.Id));
-    Print(new
-    {
-        from = before.Version,
-        to = after.Version,
-        added = right.Keys.Except(left.Keys).Select(k => right[k]),
-        removed = left.Keys.Except(right.Keys).Select(k => left[k]),
-        changed = left.Keys.Intersect(right.Keys).Where(k => left[k] != right[k])
-            .Select(k => new { before = left[k], after = right[k] })
-    });
-}
+static void Diff(string previous, string current) => Print(DataDiff.Compare(DataPack.Load(previous), DataPack.Load(current)));

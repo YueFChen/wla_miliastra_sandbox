@@ -75,7 +75,7 @@ public sealed class Bridge(bool trusted, string? workspace = null, bool online =
         if (reply["status"]?.ToString() == "ok")
         {
             var data = reply["data"]!.AsObject();
-            if (data["backend"]?.ToString() != "0.1.0" || data["protocol"]?.GetValue<int>() != 1)
+            if (data["backend"]?.ToString() != typeof(Bridge).Assembly.GetName().Version!.ToString(3) || data["protocol"]?.GetValue<int>() != 1)
                 throw new BridgeException("BACKEND_MISMATCH", "宿主版本或协议不匹配");
             string? hostHome = data["home"]?.GetValue<string>();
             if (string.IsNullOrEmpty(hostHome) || !string.Equals(Path.TrimEndingDirectorySeparator(Path.GetFullPath(hostHome)), Path.TrimEndingDirectorySeparator(Path.GetFullPath(Home)), StringComparison.OrdinalIgnoreCase))
@@ -205,11 +205,11 @@ public sealed class Bridge(bool trusted, string? workspace = null, bool online =
                         throw new BridgeException("INVALID_ARGUMENT", "direction 必须为 both、incoming 或 outgoing");
                     var graphKeys = new Dictionary<(ulong, ulong), byte[]>();
                     foreach (byte[] doc in entries)
-                    foreach (byte[] wrapper in Wire.Values(doc, 20))
-                    {
-                        byte[] h = Wire.One(Wire.One(Wire.One(wrapper, 1), 1), 1);
-                        graphKeys[(Wire.Num(h, 2), Wire.Num(h, 5))] = Wire.One(doc, 1);
-                    }
+                        foreach (byte[] wrapper in Wire.Values(doc, 20))
+                        {
+                            byte[] h = Wire.One(Wire.One(Wire.One(wrapper, 1), 1), 1);
+                            graphKeys[(Wire.Num(h, 2), Wire.Num(h, 5))] = Wire.One(doc, 1);
+                        }
                     foreach (byte[] doc in entries)
                     {
                         byte[] key = Wire.One(doc, 1);
@@ -226,39 +226,34 @@ public sealed class Bridge(bool trusted, string? workspace = null, bool online =
                             foreach (byte[] reference in Wire.Values(doc, 2))
                                 AddReference(reference, "document dependency");
                             foreach (byte[] wrapper in Wire.Values(doc, 14))
-                            foreach (byte[] row in Wire.Values(wrapper, 1))
-                            {
-                                if (Wire.Num(row, 2) != 4)
-                                    continue;
-                                foreach (byte[] component in Wire.Values(row, 5))
+                                foreach (byte[] row in Wire.Values(wrapper, 1))
                                 {
-                                    if (Wire.Num(component, 1) != 3)
+                                    if (Wire.Num(row, 2) != 4)
                                         continue;
-                                    foreach (byte[] links in Wire.Values(component, 13))
-                                    foreach (byte[] slot in Wire.Values(links, 1))
-                                    foreach (byte[] reference in Wire.Values(slot, 1))
-                                        if (graphKeys.TryGetValue((Wire.Num(reference, 501), Wire.Num(reference, 2)), out var target))
-                                            AddReference(target, "mount.graph");
+                                    foreach (byte[] component in Wire.Values(row, 5))
+                                    {
+                                        if (Wire.Num(component, 1) != 3)
+                                            continue;
+                                        foreach (byte[] links in Wire.Values(component, 13))
+                                            foreach (byte[] slot in Wire.Values(links, 1))
+                                                foreach (byte[] reference in Wire.Values(slot, 1))
+                                                    if (graphKeys.TryGetValue((Wire.Num(reference, 501), Wire.Num(reference, 2)), out var target))
+                                                        AddReference(target, "mount.graph");
+                                    }
                                 }
-                            }
                         }
                     }
                     return new JsonObject { ["status"] = "ok", ["session"] = session, ["revision"] = snapshot["revision"]?.DeepClone(), ["data"] = new JsonObject { ["items"] = items, ["total"] = items.Count, ["indexed"] = method == "resource.references" ? new JsonArray("document dependencies", "PlayerBP mount.graph") : null } };
                 }
+            case "data.compare":
+                if (!trusted)
+                    throw new BridgeException("PATH_DENIED", "数据包对比仅供可信本地调用");
+                return DataQueries.Invoke(method, p, Home);
             case "assets.search":
-                {
-                    var pack = Miliastra.Data.DataPack.LoadSupported(Path.Combine(Home, "data", "current"));
-                    var (roots, warnings) = AssetSources.Read(Home);
-                    var results = new Miliastra.Assets.AssetSearch(pack).SearchCatalog(p["type"]?.GetValue<string>(), p["query"]?.GetValue<string>(), p["limit"]?.GetValue<int>() ?? 50, roots);
-                    var jsonOptions = new System.Text.Json.JsonSerializerOptions { PropertyNamingPolicy = System.Text.Json.JsonNamingPolicy.CamelCase };
-                    return Ok(new JsonObject
-                    {
-                        ["version"] = pack.Version,
-                        ["packSha256"] = pack.PackSha256,
-                        ["items"] = System.Text.Json.JsonSerializer.SerializeToNode(results.Items, jsonOptions),
-                        ["warnings"] = new JsonArray(warnings.Select(w => (JsonNode)new JsonObject { ["type"] = "config", ["message"] = w }).Concat(results.Warnings.Select(w => System.Text.Json.JsonSerializer.SerializeToNode(w, jsonOptions)!)).ToArray())
-                    });
-                }
+            case "assets.audit":
+            case "data.status":
+            case "node.definition":
+                return DataQueries.Invoke(method, p, Home);
             case "graph.get":
             case "graph.list":
                 {
@@ -281,30 +276,30 @@ public sealed class Bridge(bool trusted, string? workspace = null, bool online =
                     var graphs = new JsonArray();
                     var wanted = p["graph"] as JsonObject ?? p;
                     foreach (int slot in new[] { 1, 4 })
-                    foreach (byte[] row in Wire.Values(Wire.One(root, 10), slot))
-                    {
-                        byte[] graph = Wire.One(row, 1), header = Wire.One(graph, 1);
-                        if (header.Length == 0)
-                            continue;
-                        if (method == "graph.get" && wanted["family"]?.ToString() == Wire.Num(header, 2).ToString() && wanted["id"]?.ToString() == Wire.Num(header, 5).ToString())
+                        foreach (byte[] row in Wire.Values(Wire.One(root, 10), slot))
                         {
-                            var nodes = Wire.Values(graph, 3).Select(GraphHelper.Node).ToArray();
-                            var data = new JsonObject
+                            byte[] graph = Wire.One(row, 1), header = Wire.One(graph, 1);
+                            if (header.Length == 0)
+                                continue;
+                            if (method == "graph.get" && wanted["family"]?.ToString() == Wire.Num(header, 2).ToString() && wanted["id"]?.ToString() == Wire.Num(header, 5).ToString())
                             {
-                                ["name"] = Wire.Text(graph, 2),
-                                ["family"] = Wire.Num(header, 2).ToString(),
-                                ["id"] = Wire.Num(header, 5).ToString(),
-                                ["recordBase64"] = Convert.ToBase64String(row),
-                                ["items"] = new JsonArray(nodes.Select(n => (JsonNode)n).ToArray()),
-                                ["total"] = nodes.Length,
-                                ["variables"] = new JsonArray(Wire.Values(graph, 6).Select(v => (JsonNode)JsonValue.Create(Convert.ToBase64String(v))!).ToArray()),
-                                ["edges"] = new JsonArray(Wire.Values(graph, 4).Select(v => (JsonNode)JsonValue.Create(Convert.ToBase64String(v))!).ToArray())
-                            };
-                            return new JsonObject { ["status"] = "ok", ["session"] = session, ["revision"] = hash, ["data"] = data };
+                                var nodes = Wire.Values(graph, 3).Select(GraphHelper.Node).ToArray();
+                                var data = new JsonObject
+                                {
+                                    ["name"] = Wire.Text(graph, 2),
+                                    ["family"] = Wire.Num(header, 2).ToString(),
+                                    ["id"] = Wire.Num(header, 5).ToString(),
+                                    ["recordBase64"] = Convert.ToBase64String(row),
+                                    ["items"] = new JsonArray(nodes.Select(n => (JsonNode)n).ToArray()),
+                                    ["total"] = nodes.Length,
+                                    ["variables"] = new JsonArray(Wire.Values(graph, 6).Select(v => (JsonNode)JsonValue.Create(Convert.ToBase64String(v))!).ToArray()),
+                                    ["edges"] = new JsonArray(Wire.Values(graph, 4).Select(v => (JsonNode)JsonValue.Create(Convert.ToBase64String(v))!).ToArray())
+                                };
+                                return new JsonObject { ["status"] = "ok", ["session"] = session, ["revision"] = hash, ["data"] = data };
+                            }
+                            if (slot == 1 || p["includeCompound"]?.GetValue<bool>() == true)
+                                graphs.Add(new JsonObject { ["family"] = Wire.Num(header, 2).ToString(), ["id"] = Wire.Num(header, 5).ToString(), ["name"] = Wire.Text(graph, 2), ["kind"] = slot == 1 ? "ordinary" : "compound" });
                         }
-                        if (slot == 1 || p["includeCompound"]?.GetValue<bool>() == true)
-                            graphs.Add(new JsonObject { ["family"] = Wire.Num(header, 2).ToString(), ["id"] = Wire.Num(header, 5).ToString(), ["name"] = Wire.Text(graph, 2), ["kind"] = slot == 1 ? "ordinary" : "compound" });
-                    }
                     if (method == "graph.get")
                         throw new BridgeException("NOT_FOUND", "未找到节点图");
                     return new JsonObject { ["status"] = "ok", ["session"] = session, ["revision"] = hash, ["data"] = new JsonObject { ["graphs"] = graphs } };
@@ -338,33 +333,33 @@ public sealed class Bridge(bool trusted, string? workspace = null, bool online =
                     var roles = new Dictionary<string, string>();
                     string Identity(byte[] key) => string.Join("/", Enumerable.Range(1, 5).Select(i => Wire.Num(key, i)));
                     foreach (var (slot, role) in new[] { (1, "sender"), (2, "listener"), (7, "client"), (9, "script") })
-                    foreach (byte[] key in Wire.Values(signal, slot))
-                        roles[Identity(key)] = role;
+                        foreach (byte[] key in Wire.Values(signal, slot))
+                            roles[Identity(key)] = role;
                     if (!Wire.Values(signal, 9).Any())
                     {
                         ulong senderId = Wire.Num(Wire.One(signal, 1), 5);
                         var definition = docs.FirstOrDefault(d => { byte[] k = Wire.One(d, 1); return Wire.Num(k, 2) == 23 && Wire.Num(k, 3) == 0 && Wire.Num(k, 4) == senderId; });
                         if (definition != null)
-                        foreach (byte[] wrapper in Wire.Values(definition, 21))
-                        foreach (byte[] row in Wire.Values(wrapper, 1))
-                            foreach (byte[] metadata in Wire.Values(Wire.One(row, 1), 107))
-                            foreach (byte[] payload in Wire.Values(metadata, 101))
-                            foreach (byte[] script in Wire.Values(payload, 4))
-                            {
-                                ulong id = Wire.Num(script, 5);
-                                if (docs.Any(d => { byte[] key = Wire.One(d, 1); return Wire.Num(key, 2) == 23 && Wire.Num(key, 3) == 0 && Wire.Num(key, 4) == id; }))
-                                    roles[Identity(script)] = "script";
-                            }
+                            foreach (byte[] wrapper in Wire.Values(definition, 21))
+                                foreach (byte[] row in Wire.Values(wrapper, 1))
+                                    foreach (byte[] metadata in Wire.Values(Wire.One(row, 1), 107))
+                                        foreach (byte[] payload in Wire.Values(metadata, 101))
+                                            foreach (byte[] script in Wire.Values(payload, 4))
+                                            {
+                                                ulong id = Wire.Num(script, 5);
+                                                if (docs.Any(d => { byte[] key = Wire.One(d, 1); return Wire.Num(key, 2) == 23 && Wire.Num(key, 3) == 0 && Wire.Num(key, 4) == id; }))
+                                                    roles[Identity(script)] = "script";
+                                            }
                     }
                     var references = new JsonArray();
                     foreach (byte[] doc in docs)
-                    foreach (byte[] wrapper in Wire.Values(doc, 20))
-                    {
-                        byte[] row = Wire.One(wrapper, 1), graph = Wire.One(row, 1), header = Wire.One(graph, 1);
-                        foreach (byte[] node in Wire.Values(graph, 3))
-                            if (roles.TryGetValue(Identity(Wire.One(node, 2)), out string? role))
-                                references.Add(new JsonObject { ["family"] = Wire.Num(header, 2).ToString(), ["id"] = Wire.Num(header, 5).ToString(), ["graphName"] = Wire.Text(graph, 2), ["nodeId"] = Wire.Num(node, 1).ToString(), ["role"] = role });
-                    }
+                        foreach (byte[] wrapper in Wire.Values(doc, 20))
+                        {
+                            byte[] row = Wire.One(wrapper, 1), graph = Wire.One(row, 1), header = Wire.One(graph, 1);
+                            foreach (byte[] node in Wire.Values(graph, 3))
+                                if (roles.TryGetValue(Identity(Wire.One(node, 2)), out string? role))
+                                    references.Add(new JsonObject { ["family"] = Wire.Num(header, 2).ToString(), ["id"] = Wire.Num(header, 5).ToString(), ["graphName"] = Wire.Text(graph, 2), ["nodeId"] = Wire.Num(node, 1).ToString(), ["role"] = role });
+                        }
                     return new JsonObject { ["status"] = "ok", ["session"] = session, ["revision"] = snapshot["revision"]?.DeepClone(), ["data"] = new JsonObject { ["name"] = name, ["signalRevision"] = Wire.Num(signal, 6).ToString(), ["references"] = references, ["total"] = references.Count } };
                 }
             case "diagnostics.logs":
@@ -376,14 +371,14 @@ public sealed class Bridge(bool trusted, string? workspace = null, bool online =
                     string directory = Path.Combine(Home, "logs");
                     var logs = new JsonArray();
                     if (Directory.Exists(directory))
-                    foreach (string f in Directory.EnumerateFiles(directory, "NativeSession-*-" + pid + ".*.log").OrderByDescending(File.GetLastWriteTimeUtc).Take(4))
-                    {
-                        using var stream = new FileStream(f, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
-                        if (stream.Length > 262144)
-                            stream.Seek(-262144, SeekOrigin.End);
-                        using var reader = new StreamReader(stream, System.Text.Encoding.UTF8);
-                        logs.Add(new JsonObject { ["name"] = Path.GetFileName(f), ["text"] = await reader.ReadToEndAsync() });
-                    }
+                        foreach (string f in Directory.EnumerateFiles(directory, "NativeSession-*-" + pid + ".*.log").OrderByDescending(File.GetLastWriteTimeUtc).Take(4))
+                        {
+                            using var stream = new FileStream(f, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+                            if (stream.Length > 262144)
+                                stream.Seek(-262144, SeekOrigin.End);
+                            using var reader = new StreamReader(stream, System.Text.Encoding.UTF8);
+                            logs.Add(new JsonObject { ["name"] = Path.GetFileName(f), ["text"] = await reader.ReadToEndAsync() });
+                        }
                     return Ok(new JsonObject { ["logs"] = logs });
                 }
             case "environment.get":
@@ -394,10 +389,11 @@ public sealed class Bridge(bool trusted, string? workspace = null, bool online =
                     string? editorVersion = null, message = null;
                     try
                     {
-                        var metadata = JsonNode.Parse(await File.ReadAllTextAsync(profile))!.AsObject();
+                        byte[] profileBytes = await File.ReadAllBytesAsync(profile);
+                        var metadata = JsonNode.Parse(System.Text.Encoding.UTF8.GetString(profileBytes).TrimStart('\uFEFF'))!.AsObject();
                         using var input = File.OpenRead(dll);
                         var digest = Convert.ToHexStringLower(System.Security.Cryptography.MD5.HashData(input));
-                        editorReady = digest == metadata["editorDllMd5"]?.ToString()?.ToLowerInvariant();
+                        editorReady = Miliastra.Data.SupportedProfile.Matches(profileBytes) && digest == Miliastra.Data.SupportedProfile.EditorDllMd5;
                         if (editorReady)
                             editorVersion = metadata["testedVersion"]?.ToString();
                         else
@@ -413,7 +409,7 @@ public sealed class Bridge(bool trusted, string? workspace = null, bool online =
                     string gameFile = Path.Combine(Home, "game-path.txt");
                     return Ok(new JsonObject
                     {
-                        ["version"] = "0.1.0",
+                        ["version"] = typeof(Bridge).Assembly.GetName().Version!.ToString(3),
                         ["home"] = Home,
                         ["editorReady"] = editorReady,
                         ["editorVersion"] = editorVersion,
@@ -466,8 +462,8 @@ public sealed class Bridge(bool trusted, string? workspace = null, bool online =
                     if (hashes[Path.GetFileName(source)]?.ToString() != Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(original)))
                         throw new BridgeException("REVISION_CONFLICT", "复制期间源关卡已变化");
                     foreach (string suffix in new[] { ".comments.json", ".logsettings.pb" })
-                    if (File.Exists(source + suffix))
-                        CopyFile(source + suffix, target + suffix);
+                        if (File.Exists(source + suffix))
+                            CopyFile(source + suffix, target + suffix);
                     string lua = Path.Combine(Path.GetDirectoryName(source)!, "external_lua_file");
                     if (Directory.Exists(lua))
                         CopyTree(lua, Path.Combine(directory, "external_lua_file"));

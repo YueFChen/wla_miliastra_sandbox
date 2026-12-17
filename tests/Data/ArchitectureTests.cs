@@ -5,6 +5,20 @@ internal static class ArchitectureTests
     internal static void Check()
     {
         string root = FindRoot();
+        string expectedVersion = typeof(Miliastra.Data.DataPack).Assembly.GetName().Version!.ToString(3);
+        foreach (string file in new[] { "package.json", "ui/package.json", "package/manifest.json" })
+        {
+            using var document = System.Text.Json.JsonDocument.Parse(File.ReadAllText(Path.Combine(root, file)));
+            if (document.RootElement.GetProperty("version").GetString() != expectedVersion)
+                throw new Exception($"Version in {file} differs from {expectedVersion}");
+        }
+        string[] manifest = File.ReadAllLines(Path.Combine(root, "Cargo.toml"));
+        string? rustVersion = manifest.SkipWhile(x => x.Trim() != "[package]").Skip(1)
+            .TakeWhile(x => !x.StartsWith('[')).FirstOrDefault(x => x.StartsWith("version = "));
+        if (rustVersion != $"version = \"{expectedVersion}\"")
+            throw new Exception("Cargo package version differs from " + expectedVersion);
+        if (!Miliastra.Data.SupportedProfile.Matches(File.ReadAllBytes(Path.Combine(root, "profiles", "cn.json"))))
+            throw new Exception("Embedded profile differs from profiles/cn.json");
         var allowed = new Dictionary<string, string[]>(StringComparer.OrdinalIgnoreCase)
         {
             ["libs/Miliastra.Formats/Miliastra.Formats.csproj"] = [],

@@ -1,12 +1,17 @@
 using Miliastra.Data;
 using Miliastra.Assets;
 ArchitectureTests.Check();
+if (args is ["--architecture"])
+    return;
+if (args.Length != 0)
+    throw new ArgumentException("Expected no arguments or --architecture");
 var root = Environment.GetEnvironmentVariable("WLA_DATA_TEST_ROOT") ?? throw new Exception("Set WLA_DATA_TEST_ROOT");
 var old = DataPack.Load(Path.Combine(root, "previous"));
 var now = DataPack.Load(Path.Combine(root, "current"));
 if (DataPack.LoadSupported(Path.Combine(root, "current")).PackSha256 != now.PackSha256) throw new Exception("Profile rejected");
 try { DataPack.LoadSupported(Path.Combine(root, "previous")); throw new Exception("Unsupported profile accepted"); } catch (InvalidDataException) { }
 AssetSearchTests.Check(now);
+NodeTests.Check(old, now);
 if (old.Version == now.Version || now.Records.Count == 0) throw new Exception("Version or index");
 foreach (var p in new[] { old, now }) { foreach (var group in p.Records.GroupBy(x => x.Type)) Console.WriteLine($"{p.Version} {group.Key} {group.Count()}"); if (p.Search("sfx", null, 10).Any(x => x.Type != "sfx")) throw new Exception("Type search"); if (new AssetSearch(p).Search("music", null, 1).Count > 1) throw new Exception("Limit"); }
 try { now.Search(limit: 0); throw new Exception("accepted invalid limit"); } catch (ArgumentOutOfRangeException) { }
@@ -32,7 +37,7 @@ var original = Wire.Join(Wire.UInt(1, 7), Wire.Blob(99, new byte[] { 9, 8, 7 }))
 var changed = Wire.MergeFields(original, Wire.UInt(1, 7), Wire.UInt(1, 8));
 if (Wire.Num(changed, 1) != 8 || !Wire.One(changed, 99).SequenceEqual(new byte[] { 9, 8, 7 })) throw new Exception("Unknown field lost");
 try { _ = Wire.Raw(new byte[] { 10, 3, 1 }).ToArray(); throw new Exception("Truncated field accepted"); } catch (InvalidDataException) { }
-var localRoots = new[] { ("sfx", Environment.GetEnvironmentVariable("WLA_TEST_SFX"), 1997), ("music", Environment.GetEnvironmentVariable("WLA_TEST_MUSIC"), 188), ("image", Environment.GetEnvironmentVariable("WLA_TEST_IMAGES"), 1578) };
+var localRoots = new[] { ("sfx", Environment.GetEnvironmentVariable("WLA_TEST_SFX"), 1997), ("music", Environment.GetEnvironmentVariable("WLA_TEST_MUSIC"), 188), ("image", Environment.GetEnvironmentVariable("WLA_TEST_IMAGES"), 1578), ("ui_effect", Environment.GetEnvironmentVariable("WLA_TEST_UI_EFFECTS"), 196) };
 foreach (var (type, path, count) in localRoots)
 {
     if (path is null)
@@ -50,7 +55,10 @@ var levelDir = Path.Combine(Path.GetTempPath(), "wla-level-test-" + Guid.NewGuid
 Directory.CreateDirectory(levelDir);
 try
 {
-    Environment.SetEnvironmentVariable("WLA_SANDBOX_HOME", Path.GetDirectoryName(root));
+    var snapshot = Directory.CreateDirectory(Path.Combine(levelDir, "data", "current")).FullName;
+    foreach (string file in DataPack.RequiredFiles.Append("manifest.json"))
+        File.Copy(Path.Combine(root, "current", file), Path.Combine(snapshot, file));
+    Environment.SetEnvironmentVariable("WLA_SANDBOX_HOME", levelDir);
     var levelPath = Path.Combine(levelDir, "1073741825.gil");
     var body = Wire.UInt(1, 1073741825);
     var gil = new byte[body.Length + 24];

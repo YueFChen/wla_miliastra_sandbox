@@ -39,45 +39,64 @@ function Test-Tree([string]$dir){foreach($key in $files.Keys){$file=Join-Path $d
 if(!(Test-Tree $source)){throw '游戏编辑器文件与游戏清单不一致，请先修复游戏安装。'}
 [IO.Directory]::CreateDirectory($sandboxHome)|Out-Null
 $target=Join-Path $sandboxHome 'editor'
-foreach($guard in @($target,(Join-Path $sandboxHome 'data'),(Join-Path $sandboxHome 'data\current'))){if(Test-Path -LiteralPath $guard){if((Get-Item -LiteralPath $guard -Force).Attributes -band [IO.FileAttributes]::ReparsePoint){throw "数据目录不能是链接：$guard"}}}
-if(!(Test-Tree $target)){
- $stage=Join-Path $sandboxHome ('editor-stage-'+[guid]::NewGuid().ToString('N'))
- [IO.Directory]::CreateDirectory($stage)|Out-Null
- foreach($key in $files.Keys){$destination=Join-Path $stage $key;[IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($destination))|Out-Null;Copy-Item -LiteralPath (Join-Path $source $key) -Destination $destination}
- if(!(Test-Tree $stage)){throw "编辑器副本校验失败，保留临时副本：$stage"}
- $previous=$null
- if(Test-Path -LiteralPath $target){$previous=Join-Path $sandboxHome ('editor-previous-'+[guid]::NewGuid().ToString('N'));Move-Item -LiteralPath $target -Destination $previous}
- try{Move-Item -LiteralPath $stage -Destination $target}catch{if($previous -and !(Test-Path -LiteralPath $target)){Move-Item -LiteralPath $previous -Destination $target};throw}
+$dataRoot=Join-Path $sandboxHome 'data'
+$current=Join-Path $dataRoot 'current'
+$pathFile=Join-Path $sandboxHome 'game-path.txt'
+foreach($guard in @($target,$dataRoot,$current,$pathFile)){if(Test-Path -LiteralPath $guard){if((Get-Item -LiteralPath $guard -Force).Attributes -band [IO.FileAttributes]::ReparsePoint){throw "目标不能是链接：$guard"}}}
+$validator=Join-Path $PSScriptRoot 'Miliastra.Data.Cli.exe'
+$effectiveData=$null
+if($DataPack){$effectiveData=$dataSource}elseif(Test-Path -LiteralPath $current){$effectiveData=$current}
+if($effectiveData -and (!(Test-Path -LiteralPath $validator -PathType Leaf) -or !(Test-Data $validator $effectiveData))){throw '数据包校验失败，未更改现有数据。'}
+$nodeDirectory=Join-Path $target 'Resource\Json\Beyond'
+$nodeTarget=Join-Path $nodeDirectory 'node_defs.json'
+foreach($part in @((Join-Path $target 'Resource'),(Join-Path $target 'Resource\Json'),$nodeDirectory,$nodeTarget)){if((Test-Path -LiteralPath $part) -and ((Get-Item -LiteralPath $part -Force).Attributes -band [IO.FileAttributes]::ReparsePoint)){throw '编辑器资料路径不能经过链接。'}}
+$token=[guid]::NewGuid().ToString('N')
+$stageRoot=Join-Path $sandboxHome ('setup-stage-'+$token)
+[IO.Directory]::CreateDirectory($stageRoot)|Out-Null
+$editorStage=Join-Path $stageRoot 'editor'
+$dataStage=Join-Path $stageRoot 'data'
+$nodeStage=Join-Path $stageRoot 'node_defs.json'
+$pathStage=Join-Path $stageRoot 'game-path.txt'
+$replaceEditor=!(Test-Tree $target)
+if($replaceEditor){
+ [IO.Directory]::CreateDirectory($editorStage)|Out-Null
+ foreach($key in $files.Keys){$destination=Join-Path $editorStage $key;[IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($destination))|Out-Null;Copy-Item -LiteralPath (Join-Path $source $key) -Destination $destination}
+ if(!(Test-Tree $editorStage)){throw "编辑器副本校验失败：$stageRoot"}
 }
 if($DataPack){
- $dataSource=(Get-Item -LiteralPath $DataPack).FullName
- $validator=Join-Path $PSScriptRoot 'Miliastra.Data.Cli.exe'
- if(!(Test-Path -LiteralPath $validator -PathType Leaf)){throw '缺少数据包校验程序。'}
- if(!(Test-Data $validator $dataSource)){throw '数据包校验失败，未更改现有数据。'}
- $dataRoot=Join-Path $sandboxHome 'data';[IO.Directory]::CreateDirectory($dataRoot)|Out-Null
- $stage=Join-Path $dataRoot ('stage-'+[guid]::NewGuid().ToString('N'))
- [IO.Directory]::CreateDirectory($stage)|Out-Null
- foreach($name in @('manifest.json','BaseCatalog.pb','EntityCatalog.tsv','OfficialObjects.pb','node_defs.json')) {Copy-Item -LiteralPath (Join-Path $dataSource $name) -Destination (Join-Path $stage $name)}
- if(!(Test-Data $validator $stage)){throw "数据包副本校验失败，保留临时目录：$stage"}
- $current=Join-Path $dataRoot 'current';$previous=$null
- if(Test-Path -LiteralPath $current){$previous=Join-Path $dataRoot ('previous-'+[guid]::NewGuid().ToString('N'));Move-Item -LiteralPath $current -Destination $previous}
- try{Move-Item -LiteralPath $stage -Destination $current}catch{if($previous -and !(Test-Path -LiteralPath $current)){Move-Item -LiteralPath $previous -Destination $current};throw}
+ [IO.Directory]::CreateDirectory($dataStage)|Out-Null
+ foreach($name in @('manifest.json','BaseCatalog.pb','EntityCatalog.tsv','OfficialObjects.pb','node_defs.json')){Copy-Item -LiteralPath (Join-Path $dataSource $name) -Destination (Join-Path $dataStage $name)}
+ if(!(Test-Data $validator $dataStage)){throw "数据包副本校验失败：$stageRoot"}
+ $effectiveData=$dataStage
 }
-$current=Join-Path $sandboxHome 'data\current'
-if(Test-Path -LiteralPath $current){
- $validator=Join-Path $PSScriptRoot 'Miliastra.Data.Cli.exe'
- if(!(Test-Data $validator $current)){throw '现有版本数据不受支持或已被修改，未写入节点资料。'}
- $sourceNodes=Join-Path $current 'node_defs.json'
- $nodeDirectory=Join-Path $target 'Resource\Json\Beyond'
- foreach($part in @((Join-Path $target 'Resource'),(Join-Path $target 'Resource\Json'),$nodeDirectory)){if((Test-Path -LiteralPath $part) -and ((Get-Item -LiteralPath $part -Force).Attributes -band [IO.FileAttributes]::ReparsePoint)){throw '编辑器资料路径不能经过链接。'}}
- [IO.Directory]::CreateDirectory($nodeDirectory)|Out-Null
- $nodeTarget=Join-Path $nodeDirectory 'node_defs.json'
- if((Test-Path -LiteralPath $nodeTarget) -and ((Get-Item -LiteralPath $nodeTarget -Force).Attributes -band [IO.FileAttributes]::ReparsePoint)){throw '节点资料不能是链接。'}
- $nodeTemp=Join-Path $nodeDirectory ('node_defs-'+[guid]::NewGuid().ToString('N')+'.tmp')
- Copy-Item -LiteralPath $sourceNodes -Destination $nodeTemp
- if((Get-Md5 $sourceNodes) -ne (Get-Md5 $nodeTemp)){throw '节点资料副本校验失败。'}
- if(Test-Path -LiteralPath $nodeTarget){[IO.File]::Replace($nodeTemp,$nodeTarget,$null)}else{[IO.File]::Move($nodeTemp,$nodeTarget)}
+$replaceNode=$false
+if($effectiveData){
+ $sourceNodes=Join-Path $effectiveData 'node_defs.json'
+ if($replaceEditor -or !(Test-Path -LiteralPath $nodeTarget -PathType Leaf) -or (Get-Md5 $nodeTarget) -ne (Get-Md5 $sourceNodes)){
+  Copy-Item -LiteralPath $sourceNodes -Destination $nodeStage
+  if((Get-Md5 $sourceNodes) -ne (Get-Md5 $nodeStage)){throw '节点资料副本校验失败。'}
+  $replaceNode=$true
+ }
 }
-$pathFile=Join-Path $sandboxHome 'game-path.txt'
-[IO.File]::WriteAllText($pathFile,$game,[Text.UTF8Encoding]::new($false))
+[IO.File]::WriteAllText($pathStage,$game,[Text.UTF8Encoding]::new($false))
+# Preserve old values until every switch has succeeded. Reverse the exact moves on failure.
+$undo=New-Object System.Collections.ArrayList
+function Switch-Item([string]$staged,[string]$destination,[string]$label){
+ $backup=Join-Path $stageRoot ($label+'-previous')
+ if(Test-Path -LiteralPath $destination){Move-Item -LiteralPath $destination -Destination $backup;[void]$undo.Add(@{kind='restore';from=$backup;to=$destination})}
+ Move-Item -LiteralPath $staged -Destination $destination
+ [void]$undo.Add(@{kind='remove-new';from=$destination;to=(Join-Path $stageRoot ($label+'-failed'))})
+}
+try{
+ if($replaceEditor){Switch-Item $editorStage $target 'editor'}
+ if($DataPack){[IO.Directory]::CreateDirectory($dataRoot)|Out-Null;Switch-Item $dataStage $current 'data'}
+ if($replaceNode){[IO.Directory]::CreateDirectory($nodeDirectory)|Out-Null;Switch-Item $nodeStage $nodeTarget 'node'}
+ Switch-Item $pathStage $pathFile 'path'
+}catch{
+ $failure=$_
+ $rollbackErrors=New-Object System.Collections.ArrayList
+ for($index=$undo.Count-1;$index -ge 0;$index--){$step=$undo[$index];try{Move-Item -LiteralPath $step.from -Destination $step.to -ErrorAction Stop}catch{[void]$rollbackErrors.Add($_.Exception.Message)}}
+ if($rollbackErrors.Count){throw "部署失败：$failure；恢复失败，保留备份 $stageRoot：$($rollbackErrors -join '; ')"}
+ throw "部署失败，已恢复原值，保留工作目录 $stageRoot：$failure"
+}
 [pscustomobject]@{editor=$target;gamePath=$game;version=$profile.testedVersion}

@@ -6,6 +6,19 @@
 
 可选 `--http --port 8765` 提供回环地址 `http://127.0.0.1:8765/mcp` 的无状态 Streamable HTTP POST。启动前必须设置至少 32 字符的 `WLA_MCP_TOKEN`，客户端使用 `Authorization: Bearer <token>`。服务拒绝 Origin 请求、非回环或非预期 Host、非 JSON 和大于 1 MiB 的请求；不提供 GET 事件流。令牌应单独保管，不写入仓库。默认 stdio 无需令牌。
 
+## 打开关卡前可用的查询
+
+| 方法 | 参数与用途 |
+|---|---|
+| `data.status` | 空对象。返回生效版本、整包 SHA-256 和各类记录数 |
+| `node.definition` | `{"id":"4561"}`。查询定义 ID 对应的名称、图族、原生键和引脚。图中实例 ID 用于定位，不能代替定义 ID |
+| `assets.search` | 可选 `type`、`query`、`limit`。例如 `{"type":"ui_effect","limit":10}`，返回元数据 |
+| `assets.audit` | 例如 `{"type":"sfx","status":"missingLocal","offset":0,"limit":50}`。可选 `verify=true` 全量核验清单声明的本机预览文件 |
+
+四种查询均无需 `session`。核对支持 `sfx`、`music`、`image` 和 `ui_effect`，状态支持 `matched`、`missingLocal`、`localOnly` 和 `nameChanged`。每页 1–100 条。筛选仅作用于明细和 `total`，`summary` 汇总所有已配置目录。默认不检查媒体，详见[覆盖规则](asset-coverage.md)。
+
+仅 WLA 可信本机调用可通过 `data.compare` 指定 `baselinePath` 的本机绝对目录，与生效包只读对比。返回分类计数、节点差异汇总及最多 100 条可核实的节点变更。完整明细用 CLI 的 `diff` 导出。MCP 不开放该路径能力。
+
 ## 工具
 
 所有需要 `session` 的离线工具先通过 `session.open` 获取会话；重启后重新查询。`session.open` 的 `levelPath` 为绝对副本路径，`openWpf` 默认 false。`session.list`、`session.attach`、`session.close` 分别发现、附着和关闭会话。无窗口宿主空闲后可能退出，重新打开即可；连接 WPF 的宿主跟随窗口生命周期。
@@ -42,4 +55,4 @@
 
 会话、修订和备份只描述离线编辑状态；离线检查不能替代游戏试玩、服务器执行或在线保存验证。目录和链接检查会拒绝已存在的越界与链接，但同一 Windows 用户恶意并发替换文件的情况不构成完整系统级隔离。
 
-素材检索可选读取 `WLA_SANDBOX_HOME/asset-sources.json`，其顶层仅配置 `image`、`sfx`、`music` 对应的本机绝对目录。调用者不能通过 MCP 参数指定搜索根；无配置时仍使用官方数据包。无效配置在结果的 warnings 中报告，不中断官方数据检索。预览文件路径是本机参考，不是千星客户端图片资源 ID。
+素材检索可选读取 `WLA_SANDBOX_HOME/asset-sources.json`，其顶层仅配置 `image`、`ui_effect`、`sfx`、`music` 对应的本机绝对目录。调用者不能通过 MCP 参数指定搜索根；无配置时仍使用官方数据包。无效配置在结果的 warnings 中报告，不中断官方数据检索。预览文件路径是本机参考，不是千星客户端图片资源 ID。

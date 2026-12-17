@@ -46,7 +46,7 @@ if (direct)
     catch (Exception e) { Console.WriteLine(new JsonObject { ["status"] = "error", ["error"] = new JsonObject { ["code"] = "INVALID_ARGUMENT", ["message"] = e.Message } }.ToJsonString()); }
     return;
 }
-string[] tools = ["session.list", "session.open", "session.attach", "session.close", "editor.operations", "editor.transaction", "graph.list", "graph.get", "signal.list", "signal.references", "resource.list", "resource.references", "validation.run", "backup.list", "backup.get", "backup.create", "backup.restore", "editor.invoke", "assets.search", .. (allowOnline ? new[] { "online.sessions", "online.invoke" } : [])];
+string[] tools = ["session.list", "session.open", "session.attach", "session.close", "editor.operations", "editor.transaction", "graph.list", "graph.get", "signal.list", "signal.references", "resource.list", "resource.references", "validation.run", "backup.list", "backup.get", "backup.create", "backup.restore", "editor.invoke", "assets.search", "assets.audit", "data.status", "node.definition", .. (allowOnline ? new[] { "online.sessions", "online.invoke" } : [])];
 JsonObject Tool(string name)
 {
     var properties = new JsonObject();
@@ -57,7 +57,7 @@ JsonObject Tool(string name)
         if (mandatory)
             required.Add(key);
     }
-    if (name is not ("session.list" or "session.open" or "assets.search" or "online.sessions" or "editor.operations"))
+    if (name is not ("session.list" or "session.open" or "assets.search" or "assets.audit" or "data.status" or "node.definition" or "online.sessions" or "editor.operations"))
         Add("session", "string", name == "online.invoke" ? "在线会话 token" : "副本宿主会话 ID", true);
     if (name == "session.open")
     {
@@ -104,13 +104,46 @@ JsonObject Tool(string name)
         Add("expectedRevision", "string", "写操作需要上次读取的 SHA-256 修订号", name != "editor.invoke");
         Add("requestId", "string", "写操作需要唯一请求标识", name != "editor.invoke");
     }
+    if (name == "node.definition")
+    {
+        Add("id", "string", "节点定义 ID 字符串，用于精确查询节点定义", true);
+        properties["id"]!["minLength"] = 1;
+        properties["id"]!["maxLength"] = 32;
+    }
+    if (name == "assets.audit")
+    {
+        Add("type", "string", "sfx、music、image 或 ui_effect；image 和原生 icon、ui_effect 和原生 effect 分属不同类型");
+        properties["type"]!["enum"] = new JsonArray("sfx", "music", "image", "ui_effect");
+        Add("status", "string", "按覆盖状态筛选");
+        properties["status"]!["enum"] = new JsonArray("matched", "missingLocal", "localOnly", "nameChanged");
+        Add("offset", "integer", "分页偏移");
+        Add("limit", "integer", "每页 1 至 100 条");
+        Add("verify", "boolean", "检查预览文件和哈希，默认 false");
+        properties["verify"]!["default"] = false;
+        properties["offset"]!["minimum"] = 0;
+        properties["offset"]!["maximum"] = int.MaxValue;
+        properties["limit"]!["minimum"] = 1;
+        properties["limit"]!["maximum"] = 100;
+    }
     if (name == "assets.search")
     {
-        Add("type", "string", "资源类型，如 sfx 或 music");
-        Add("query", "string", "名称或 ID 查询");
+        Add("type", "string", "资源类型；image 与原生 icon、ui_effect 与原生 effect 是不同类型，也可查询其他原生类型");
+        properties["type"]!["maxLength"] = 128;
+        Add("query", "string", "资源 ID 字符串、名称、分类或标签查询");
+        properties["query"]!["maxLength"] = 32768;
         Add("limit", "integer", "结果数量，1 至 1000");
+        properties["limit"]!["minimum"] = 1;
+        properties["limit"]!["maximum"] = 1000;
     }
-    return new JsonObject { ["name"] = name, ["description"] = name.StartsWith("online.") ? "显式启用的游戏在线会话：" + name : "仅操作已登记工作副本：" + name, ["inputSchema"] = new JsonObject { ["type"] = "object", ["properties"] = properties, ["required"] = required, ["additionalProperties"] = false } };
+    string description = name switch
+    {
+        "data.status" => "查询当前数据包版本、指纹及各类型数量，无需关卡副本。",
+        "node.definition" => "按节点定义 ID 查询当前数据包中的节点，无需关卡副本。",
+        "assets.search" => "检索原生资源及配置的本地目录，无需关卡副本。",
+        "assets.audit" => "审计原生目录与本地目录的覆盖情况，无需关卡副本；可选验证预览文件。",
+        _ => name.StartsWith("online.") ? "显式启用的游戏在线会话：" + name : "仅操作已登记工作副本：" + name
+    };
+    return new JsonObject { ["name"] = name, ["description"] = description, ["inputSchema"] = new JsonObject { ["type"] = "object", ["properties"] = properties, ["required"] = required, ["additionalProperties"] = false } };
 }
 async Task<JsonObject?> Handle(string line)
 {
@@ -126,7 +159,7 @@ async Task<JsonObject?> Handle(string line)
         if (method == "initialize")
         {
             string requested = req["params"]?["protocolVersion"]?.ToString() ?? "";
-            result = new JsonObject { ["protocolVersion"] = requested is "2024-11-05" or "2025-03-26" or "2025-06-18" ? requested : "2025-03-26", ["capabilities"] = new JsonObject { ["tools"] = new JsonObject(), ["resources"] = new JsonObject() }, ["serverInfo"] = new JsonObject { ["name"] = "miliastra-sandbox", ["version"] = "0.1.0" } };
+            result = new JsonObject { ["protocolVersion"] = requested is "2024-11-05" or "2025-03-26" or "2025-06-18" ? requested : "2025-03-26", ["capabilities"] = new JsonObject { ["tools"] = new JsonObject(), ["resources"] = new JsonObject() }, ["serverInfo"] = new JsonObject { ["name"] = "miliastra-sandbox", ["version"] = typeof(Bridge).Assembly.GetName().Version!.ToString(3) } };
         }
         else if (method == "ping")
             result = new JsonObject();

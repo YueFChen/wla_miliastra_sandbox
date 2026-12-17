@@ -3,6 +3,7 @@ using System.IO.Pipes;
 using System.Text.Json.Nodes;
 using Sandbox.Application;
 
+await DataQueryTests.Check();
 string name = "WlaSandbox-" + Guid.NewGuid().ToString("N");
 async Task Server()
 {
@@ -122,7 +123,7 @@ try
             await server.ReadExactlyAsync(b);
             if (JsonNode.Parse(b)?["action"]?.ToString() != expected)
                 throw new Exception("unexpected close action");
-            var response = new JsonObject { ["status"] = "ok", ["session"] = sessionId, ["revision"] = new string('a', 64), ["data"] = new JsonObject { ["instance"] = sessionId, ["levelPath"] = staged, ["home"] = workspace, ["backend"] = "0.1.0", ["protocol"] = 1, ["connections"] = 0 } };
+            var response = new JsonObject { ["status"] = "ok", ["session"] = sessionId, ["revision"] = new string('a', 64), ["data"] = new JsonObject { ["instance"] = sessionId, ["levelPath"] = staged, ["home"] = workspace, ["backend"] = typeof(Bridge).Assembly.GetName().Version!.ToString(3), ["protocol"] = 1, ["connections"] = 0 } };
             byte[] bytes = System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(response);
             BinaryPrimitives.WriteInt32LittleEndian(h, bytes.Length);
             await server.WriteAsync(h);
