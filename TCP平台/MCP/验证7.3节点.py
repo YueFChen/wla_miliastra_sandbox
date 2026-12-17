@@ -12,10 +12,16 @@ NEW=(863,864,4547,4548,4549,4550,4551,4553,4554,4555,4556,4557,4558,4559,4560,45
 
 async def probe(client,args,root):
     source=args.level.resolve(strict=True)
-    orig=digest(source)
     dest=root/'123456'/'Beyond_Local_Save_Level'/source.stem/source.name
     dest.parent.mkdir(parents=True)
     shutil.copyfile(source,dest)
+    await probe_copy(client,source,dest,args.report,args.image)
+
+async def probe_copy(client,source,dest,report=None,image=None):
+    """复用调用方的 MCP 会话和配套 Lua 副本，所有导出留在副本目录。"""
+    orig=digest(source)
+    if source.samefile(dest) or digest(dest)!=orig:
+        raise ValueError('测试需要与原件字节相同的独立关卡副本')
     cat=json.loads((HERE.parents[1]/'数据/编辑器补充/node_defs.json').read_bytes())
     summary={'newIds':list(NEW),'nodes':len(cat),'original':orig}
     async def call(name,**data):
@@ -55,11 +61,11 @@ async def probe(client,args,root):
                 r=await op('graph.save',**graph)
                 print('save',r.get('saved'),r.get('detail'),flush=True)
                 summary['saveVerified']=r.get('saved',False)
-                out=root/'7.3.png'
+                out=dest.parent/('7.3-'+key()+'.png')
                 png=await op('graph.export',**graph,destination=str(out))
                 assert png['sha256']==digest(out)
                 summary['pngBytes']=out.stat().st_size
-                if args.image:shutil.copyfile(out,args.image)
+                if image:shutil.copyfile(out,image)
             elif not summary.get('graph'):
                 snapshot=await op('backup.create',label='7.3 节点验证')
                 steps=[dict(operation='graph.create',arguments=dict(family='20000',folderId='1',name='版本节点读取测试'),bindResultAs='g')]
@@ -87,9 +93,10 @@ async def probe(client,args,root):
             else:raise RuntimeError('临时测试实例未正常退出')
     assert digest(source)==orig
     summary['originalUnchanged']=True
-    if args.report:args.report.write_text(json.dumps(summary,ensure_ascii=False,indent=1),'utf8')
+    if report:report.write_text(json.dumps(summary,ensure_ascii=False,indent=1),'utf8')
     print('reopened',summary['reopened'],'restored',summary['restored'],flush=True)
     assert summary.get('saveVerified')
+    return summary
 
 if __name__=='__main__':
     parser=argparse.ArgumentParser(description=__doc__)
